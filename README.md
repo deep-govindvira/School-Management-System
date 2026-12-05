@@ -34,6 +34,7 @@ docker compose --env-file .env up -d --build
 - **API:** `http://localhost:8080`
 - **Worker:** Running SQS listeners for `sms-notifications-queue` and `sms-report-cards-queue`
 - **PostgreSQL:** `localhost:5432` (`sms_db`)
+- **Adminer (DB UI):** `http://localhost:8082` (System: `PostgreSQL`, Server: `postgres`, Username: `sms_migrator`, Password: `sms_local_password`, Database: `sms_db`)
 - **Valkey:** `localhost:6379`
 
 ### 4. Start the React + TypeScript Frontend
