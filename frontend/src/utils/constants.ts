@@ -6,16 +6,16 @@ export const DEMO_USERS = [
   { label: 'Principal', slug: 'nalanda', email: 'principal@nalanda.edu.in' },
   { label: 'Teacher', slug: 'nalanda', email: 'teacher@nalanda.edu.in' },
   { label: 'Accountant', slug: 'nalanda', email: 'accountant@nalanda.edu.in' },
-  { label: 'Parent', slug: 'nalanda', email: 'parent@nalanda.edu.in' },
-  { label: 'Student', slug: 'nalanda', email: 'student@nalanda.edu.in' },
   { label: 'Librarian', slug: 'nalanda', email: 'librarian@nalanda.edu.in' },
-  { label: 'Takshashila Principal', slug: 'takshashila', email: 'principal@takshashila.edu.in' },
+  { label: 'Student', slug: 'nalanda', email: 'student@nalanda.edu.in' },
+  { label: 'Parent', slug: 'nalanda', email: 'parent@nalanda.edu.in' },
+  { label: 'Principal (Takshashila)', slug: 'takshashila', email: 'principal@takshashila.edu.in' },
 ] as const;
 
 export const TENANT_OPTIONS = [
-  { slug: 'nalanda', label: 'nalanda — Nalanda Vidya Mandir, Bengaluru' },
-  { slug: 'takshashila', label: 'takshashila — Takshashila Public School, Pune' },
-  { slug: 'platform', label: 'platform — VidyaSetu EduCloud India' },
+  { slug: 'nalanda', label: 'Nalanda Vidya Mandir, Bengaluru' },
+  { slug: 'takshashila', label: 'Takshashila Public School, Pune' },
+  { slug: 'platform', label: 'VidyaSetu Platform Administration' },
 ] as const;
 
 export const SCHOOL_ROLES = [

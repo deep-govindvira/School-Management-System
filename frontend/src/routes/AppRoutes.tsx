@@ -70,14 +70,14 @@ export function AppRoutes() {
               <Header
                 activeTab={activeTab}
                 activeYearName={years[0]?.name}
-                enabledFeatures={me.enabledFeatures}
+                roles={me.roles}
               />
 
               <main className="flex-grow-1 p-3 p-md-4">
                 <div className="container-xxl px-0">
                   <AlertBanner banner={banner} />
 
-                  {activeTab === 'dashboard' && <DashboardPage />}
+                  {activeTab === 'dashboard' && <DashboardPage onNavigate={selectTab} />}
 
                   {activeTab === 'platform' && (
                     <ProtectedRoute requiredAnyPermissions={['PLATFORM_ADMIN']}>

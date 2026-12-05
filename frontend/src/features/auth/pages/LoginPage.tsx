@@ -35,13 +35,13 @@ export function LoginPage() {
           <div className="col-12 col-sm-10 col-md-7 col-lg-5">
             <div className="card shadow rounded-4">
               <div className="card-body p-3 p-sm-4">
-                <div className="d-flex align-items-center gap-3 mb-3">
+                <div className="d-flex align-items-center gap-3 mb-4">
                   <span className="badge text-bg-primary p-3 rounded-3 fs-5">
                     <i className="bi bi-mortarboard-fill" />
                   </span>
                   <div>
-                    <h4 className="fw-bold mb-0">EduCloud School SaaS</h4>
-                    <p className="text-body-secondary small mb-0">Sign in to your school portal</p>
+                    <h4 className="fw-bold mb-0">VidyaSetu School Portal</h4>
+                    <p className="text-body-secondary small mb-0">Sign in to continue</p>
                   </div>
                 </div>
 
@@ -55,7 +55,7 @@ export function LoginPage() {
                 <form onSubmit={handleSubmit} className="d-flex flex-column gap-3">
                   <div>
                     <label className="form-label fw-semibold small mb-1">
-                      <i className="bi bi-building me-1" /> School Tenant Slug
+                      <i className="bi bi-building me-1" /> Select School
                     </label>
                     <select className="form-select" value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
                       {TENANT_OPTIONS.map((t) => (
@@ -73,7 +73,7 @@ export function LoginPage() {
                     required
                     label={
                       <>
-                        <i className="bi bi-envelope me-1" /> Email
+                        <i className="bi bi-envelope me-1" /> Email Address
                       </>
                     }
                   />
@@ -94,7 +94,7 @@ export function LoginPage() {
                     <i className="bi bi-box-arrow-in-right" /> Sign In
                   </Button>
 
-                  <Loader loading={loading} message="Authenticating with Cognito..." />
+                  <Loader loading={loading} message="Signing you in..." />
                 </form>
 
                 <DemoAccountsList

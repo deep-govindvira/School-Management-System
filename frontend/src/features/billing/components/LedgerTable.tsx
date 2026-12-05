@@ -5,7 +5,7 @@ import type { LedgerEntryDto } from '../types';
 
 export function LedgerTable({ ledger }: { ledger: LedgerEntryDto[] }) {
   return (
-    <Card title="Append-Only Financial Ledger">
+    <Card title="Payment & Transaction History">
       <div className="table-responsive">
         <table className="table table-hover align-middle mb-0">
           <thead className="table-light">

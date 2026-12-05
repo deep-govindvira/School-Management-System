@@ -20,16 +20,16 @@ function SidebarContent({
   const dismissAttrs = dismissOnClick ? { 'data-bs-dismiss': 'offcanvas' as const } : {};
 
   const navItems: { tab: AppTab; label: string; icon: string; show: boolean }[] = [
-    { tab: 'dashboard', label: 'Dashboard', icon: 'bi-speedometer2', show: true },
-    { tab: 'platform', label: 'Platform Control', icon: 'bi-building', show: hasPerm('PLATFORM_ADMIN') },
-    { tab: 'school_setup', label: 'School Setup', icon: 'bi-gear', show: hasPerm('SCHOOL_SETUP_MANAGE') },
+    { tab: 'dashboard', label: 'Home', icon: 'bi-house', show: true },
+    { tab: 'platform', label: 'Schools & Plans', icon: 'bi-building', show: hasPerm('PLATFORM_ADMIN') },
+    { tab: 'school_setup', label: 'School Settings', icon: 'bi-gear', show: hasPerm('SCHOOL_SETUP_MANAGE') },
     {
       tab: 'principal',
       label: 'Approvals & Reports',
       icon: 'bi-clipboard-check',
       show: hasPerm('APPROVALS_MANAGE') || hasPerm('SCHOOL_REPORTS_READ'),
     },
-    { tab: 'directory', label: 'Students & Directory', icon: 'bi-people', show: hasPerm('STUDENT_READ') },
+    { tab: 'directory', label: 'Students', icon: 'bi-people', show: hasPerm('STUDENT_READ') },
     {
       tab: 'timetable',
       label: 'Timetable & Homework',
@@ -37,15 +37,15 @@ function SidebarContent({
       show: hasPerm('TIMETABLE_READ') || hasPerm('HOMEWORK_READ'),
     },
     { tab: 'attendance', label: 'Attendance', icon: 'bi-calendar-check', show: hasPerm('ATTENDANCE_READ') },
-    { tab: 'gradebook', label: 'Marks & Reports', icon: 'bi-book', show: hasPerm('GRADEBOOK_READ') },
+    { tab: 'gradebook', label: 'Marks & Report Cards', icon: 'bi-book', show: hasPerm('GRADEBOOK_READ') },
     {
       tab: 'billing',
-      label: 'Fees & Finance',
+      label: 'Fees & Accounts',
       icon: 'bi-credit-card',
       show: hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY') || hasPerm('FINANCIAL_REPORTS_READ'),
     },
     { tab: 'library', label: 'Library', icon: 'bi-journal-bookmark', show: hasPerm('LIBRARY_READ') },
-    { tab: 'comms', label: 'Comms & Audit', icon: 'bi-bell', show: true },
+    { tab: 'comms', label: 'Notices', icon: 'bi-bell', show: true },
   ];
 
   return (
@@ -58,7 +58,7 @@ function SidebarContent({
           <div className="overflow-hidden">
             <div className="fw-bold text-white text-truncate">{me.tenant.name}</div>
             <small className="text-white-50 d-block text-truncate">
-              {me.tenant.slug} · {me.tenant.currency}
+              Academic Portal
             </small>
           </div>
         </div>
@@ -95,7 +95,9 @@ function SidebarContent({
       <div className="pt-3 mt-3 border-top border-secondary">
         <div className="mb-2 px-1">
           <div className="fw-semibold small text-white text-truncate">{me.fullName}</div>
-          <div className="small text-white-50 text-truncate">{me.roles.join(', ')}</div>
+          <div className="small text-white-50 text-truncate">
+            {me.roles.map((r) => r.replace('_', ' ')).join(', ')}
+          </div>
         </div>
         <button
           type="button"

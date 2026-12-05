@@ -8,7 +8,9 @@ interface DemoAccountsListProps {
 export function DemoAccountsList({ onSelect }: DemoAccountsListProps) {
   return (
     <div className="mt-4 pt-3 border-top">
-      <div className="small text-body-secondary mb-2">Quick-Fill Demo Users</div>
+      <div className="small text-body-secondary mb-2">
+        Quick Demo Login (pick a role to auto-fill):
+      </div>
       <div className="d-flex flex-wrap gap-2">
         {DEMO_USERS.map((u) => (
           <Button key={u.email} type="button" size="sm" onClick={() => onSelect(u.slug, u.email)}>

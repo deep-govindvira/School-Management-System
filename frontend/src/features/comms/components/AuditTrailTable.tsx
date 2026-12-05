@@ -8,7 +8,7 @@ export function AuditTrailTable({ auditLogs }: { auditLogs: AuditLogDto[] }) {
     <Card
       title={
         <>
-          <i className="bi bi-shield-check me-2" /> Tenant Audit Trail
+          <i className="bi bi-clock-history me-2" /> Activity Log
         </>
       }
     >
@@ -16,9 +16,9 @@ export function AuditTrailTable({ auditLogs }: { auditLogs: AuditLogDto[] }) {
         <table className="table table-hover align-middle mb-0">
           <thead className="table-light">
             <tr>
-              <th>Actor</th>
+              <th>User</th>
               <th>Action</th>
-              <th>Entity</th>
+              <th>Area</th>
               <th>Details</th>
               <th>Time</th>
             </tr>

@@ -77,7 +77,7 @@ export function AttendanceMarker({
                           onChangeRows(next);
                         }}
                       >
-                        {st}
+                        {st.charAt(0) + st.slice(1).toLowerCase()}
                       </Button>
                     ))}
                   </div>

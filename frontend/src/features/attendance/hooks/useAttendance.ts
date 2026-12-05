@@ -41,7 +41,7 @@ export function useAttendance() {
     const res = await attendanceService.markAttendance(selectedSectionId, attendanceDate, entries);
     notify(
       'success',
-      `Attendance saved (${res.presentCount} present, ${res.absentCount} absent — guardian alerts queued)`
+      `Attendance saved: ${res.presentCount} present, ${res.absentCount} absent. Parents notified.`
     );
   };
 
