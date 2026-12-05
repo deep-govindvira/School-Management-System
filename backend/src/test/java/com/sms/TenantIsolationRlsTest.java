@@ -44,18 +44,20 @@ class TenantIsolationRlsTest {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    private static final UUID GREENWOOD_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
-    private static final UUID RIVERSIDE_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
+    private static final UUID NALANDA_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final UUID TAKSHASHILA_ID = UUID.fromString("22222222-2222-2222-2222-222222222222");
 
     @Test
     void postgresqlRlsEnforcesStrictTenantIsolation() throws Throwable {
-        List<String> greenwoodStudents = ScopedValue.where(TenantContext.TENANT_ID, GREENWOOD_ID)
+        List<String> nalandaStudents = ScopedValue.where(TenantContext.TENANT_ID, NALANDA_ID)
                 .call(() -> jdbcTemplate.queryForList("SELECT admission_no FROM students ORDER BY admission_no", String.class));
-        assertThat(greenwoodStudents).containsExactly("GW-2026-001", "GW-2026-002");
+        assertThat(nalandaStudents).containsExactly(
+                "NVM-2026-001", "NVM-2026-002", "NVM-2026-003", "NVM-2026-004", "NVM-2026-005", "NVM-2026-006"
+        );
 
-        List<String> riversideStudents = ScopedValue.where(TenantContext.TENANT_ID, RIVERSIDE_ID)
+        List<String> takshashilaStudents = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
                 .call(() -> jdbcTemplate.queryForList("SELECT admission_no FROM students ORDER BY admission_no", String.class));
-        assertThat(riversideStudents).containsExactly("RS-2026-001");
+        assertThat(takshashilaStudents).containsExactly("TPS-2026-001", "TPS-2026-002");
 
         // Unbound context must return zero rows under NOBYPASSRLS
         List<String> unbound = jdbcTemplate.queryForList("SELECT admission_no FROM students", String.class);

@@ -31,15 +31,15 @@ export function InvoicesTable({ invoices, onPayInvoice }: InvoicesTableProps) {
               <tr key={inv.id}>
                 <td>{inv.invoiceNo}</td>
                 <td><strong>{inv.studentName}</strong></td>
-                <td>{formatCurrencyMinor(inv.totalMinor)}</td>
-                <td>{formatCurrencyMinor(inv.paidMinor)}</td>
-                <td>{formatCurrencyMinor(inv.balanceMinor)}</td>
+                <td>{formatCurrencyMinor(inv.totalMinor, inv.currency)}</td>
+                <td>{formatCurrencyMinor(inv.paidMinor, inv.currency)}</td>
+                <td>{formatCurrencyMinor(inv.balanceMinor, inv.currency)}</td>
                 <td>{inv.dueDate}</td>
                 <td><Badge tone={inv.status === 'PAID' ? 'green' : 'amber'}>{inv.status}</Badge></td>
                 <td>
                   {inv.balanceMinor > 0 && (
                     <Button size="sm" variant="primary" onClick={() => void onPayInvoice(inv)}>
-                      Pay {formatCurrencyMinor(inv.balanceMinor)}
+                      Pay {formatCurrencyMinor(inv.balanceMinor, inv.currency)}
                     </Button>
                   )}
                 </td>

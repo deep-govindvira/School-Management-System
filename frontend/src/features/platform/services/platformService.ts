@@ -4,7 +4,7 @@ import type { CampusDto, PlatformConfigDto, UserSummaryDto } from '../types';
 
 export const platformService = {
   listAllTenants: () => httpRequest<TenantSummary[]>('/api/v1/platform/tenants'),
-  createTenant: (slug: string, name: string, timezone = 'UTC', currency = 'USD') =>
+  createTenant: (slug: string, name: string, timezone = 'Asia/Kolkata', currency = 'INR') =>
     httpRequest<TenantSummary>('/api/v1/platform/tenants', {
       method: 'POST',
       body: JSON.stringify({ slug, name, timezone, currency }),

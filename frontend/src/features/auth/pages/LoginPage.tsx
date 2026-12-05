@@ -9,8 +9,8 @@ import { useAuth } from '../hooks/useAuth';
 
 export function LoginPage() {
   const { login } = useAuth();
-  const [tenantSlug, setTenantSlug] = useState('greenwood');
-  const [email, setEmail] = useState('principal@greenwood.edu');
+  const [tenantSlug, setTenantSlug] = useState('nalanda');
+  const [email, setEmail] = useState('principal@nalanda.edu.in');
   const [password, setPassword] = useState('Password123!');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);

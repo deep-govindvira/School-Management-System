@@ -42,7 +42,7 @@ export function LoansTable({ loans, canManage, onReturn, onAssessFine, onPayFine
                       {formatCurrencyMinor(l.fineMinor)} {l.finePaid ? '(Paid)' : '(Unpaid)'}
                     </Badge>
                   ) : (
-                    '$0.00'
+                    formatCurrencyMinor(0)
                   )}
                 </td>
                 <td>
@@ -54,7 +54,7 @@ export function LoansTable({ loans, canManage, onReturn, onAssessFine, onPayFine
                     )}
                     {canManage && l.fineMinor === 0 && (
                       <Button size="sm" onClick={() => void onAssessFine(l.id)}>
-                        Assess $5 Fine
+                        Assess ₹50 Fine
                       </Button>
                     )}
                     {canManage && l.fineMinor > 0 && !l.finePaid && (

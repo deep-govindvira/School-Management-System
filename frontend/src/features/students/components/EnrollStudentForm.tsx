@@ -62,7 +62,7 @@ export function EnrollStudentForm({
         <div className="row g-3 mb-3">
           <div className="col-12 col-sm-6 col-lg-3">
             <Input
-              placeholder="Admission No (e.g. GW-2026-099)"
+              placeholder="Admission No (e.g. NVM-2026-099)"
               value={admissionNo}
               onChange={(e) => setAdmissionNo(e.target.value)}
               required

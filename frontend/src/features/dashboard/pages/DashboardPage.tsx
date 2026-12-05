@@ -12,7 +12,7 @@ export function DashboardPage() {
   const kpis = [
     { label: 'Active Students', value: me.stats.activeStudents, icon: 'bi-people-fill' },
     { label: 'Sections', value: me.stats.sections, icon: 'bi-grid-1x2-fill' },
-    { label: 'Pending Fees', value: formatCurrencyMinor(me.stats.pendingFeesMinor), icon: 'bi-wallet2' },
+    { label: 'Pending Fees', value: formatCurrencyMinor(me.stats.pendingFeesMinor, me.tenant.currency), icon: 'bi-wallet2' },
     { label: "Today's Attendance", value: me.stats.todayAttendanceSessions, icon: 'bi-calendar2-check-fill' },
   ];
 

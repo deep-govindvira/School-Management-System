@@ -55,7 +55,7 @@ export function useLibrary() {
     await load();
   };
 
-  const assessFine = async (loanId: string, fineMinor = 500) => {
+  const assessFine = async (loanId: string, fineMinor = 5000) => {
     await libraryService.assessFine(loanId, fineMinor);
     setLoans(await libraryService.listLoans());
   };

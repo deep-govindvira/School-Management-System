@@ -1,10 +1,14 @@
 export function formatDateTime(value: string): string {
-  return new Date(value).toLocaleString();
+  return new Date(value).toLocaleString('en-IN');
 }
 
-export function formatCurrencyMinor(minor: number, currency?: string): string {
-  const formatted = `$${(minor / 100).toFixed(2)}`;
-  return currency ? `${formatted} ${currency}` : formatted;
+export function formatCurrencyMinor(minor: number, currency = 'INR'): string {
+  const amount = (minor / 100).toLocaleString('en-IN', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
+  const symbol = currency === 'INR' ? '₹' : '$';
+  return `${symbol}${amount}`;
 }
 
 export function todayIsoDate(): string {
