@@ -1,5 +1,6 @@
 import { Badge } from '../../../components/common/Badge';
 import { Card } from '../../../components/common/Card';
+import { Loader } from '../../../components/common/Loader';
 import { useAuth } from '../../auth';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { BookForms } from '../components/BookForms';
@@ -17,6 +18,7 @@ export function LibraryPage() {
     setIssueBookId,
     issueStudentId,
     setIssueStudentId,
+    loading,
     addBook,
     issueSelectedBook,
     returnBook,
@@ -28,6 +30,8 @@ export function LibraryPage() {
 
   return (
     <>
+      <Loader loading={loading} message="Loading library catalog & loans..." />
+
       {canManage && (
         <BookForms
           books={books}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
+import { Loader } from '../../../components/common/Loader';
 import { academicService } from '../../academic/services/academicService';
 import type { AllocationDto, TermDto } from '../../academic/types';
 import { gradebookService } from '../../gradebook/services/gradebookService';
@@ -20,30 +21,58 @@ export function PrincipalApprovalsView({ terms, onRefreshCore }: PrincipalApprov
   const [summary, setSummary] = useState<SchoolSummaryReportDto | null>(null);
   const [leaves, setLeaves] = useState<LeaveRequestDto[]>([]);
   const [allocations, setAllocations] = useState<AllocationDto[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const [sum, lv, al] = await Promise.all([
-      gradebookService.getSchoolSummary(),
-      attendanceService.listLeaveRequests(),
-      academicService.listAllocations(),
-    ]);
-    setSummary(sum);
-    setLeaves(lv);
-    setAllocations(al);
+    setLoading(true);
+    try {
+      const [sum, lv, al] = await Promise.all([
+        gradebookService.getSchoolSummary(),
+        attendanceService.listLeaveRequests(),
+        academicService.listAllocations(),
+      ]);
+      setSummary(sum);
+      setLeaves(lv);
+      setAllocations(al);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void load().catch(notifyError);
   }, [load, notifyError]);
 
+  const summaryKpis = summary
+    ? [
+        { label: 'Active Students', value: summary.totalStudents, icon: 'bi-people-fill' },
+        { label: 'Teachers', value: summary.totalTeachers, icon: 'bi-person-workspace' },
+        { label: 'Overall Attendance', value: `${summary.overallAttendancePct}%`, icon: 'bi-calendar2-check-fill' },
+        { label: 'Average Score', value: `${summary.overallMarksPct}%`, icon: 'bi-award-fill' },
+      ]
+    : [];
+
   return (
     <>
-      {summary && (
-        <div className="kpi-grid">
-          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Active Students</div><div className="fs-3 fw-bold">{summary.totalStudents}</div></div></div>
-          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Teachers</div><div className="fs-3 fw-bold">{summary.totalTeachers}</div></div></div>
-          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Overall Attendance</div><div className="fs-3 fw-bold">{summary.overallAttendancePct}%</div></div></div>
-          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Average Assessment Score</div><div className="fs-3 fw-bold">{summary.overallMarksPct}%</div></div></div>
+      <Loader loading={loading} message="Loading approvals & reports..." />
+
+      {summaryKpis.length > 0 && (
+        <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
+          {summaryKpis.map((item) => (
+            <div key={item.label} className="col">
+              <div className="card shadow-sm h-100">
+                <div className="card-body d-flex align-items-center justify-content-between gap-3">
+                  <div>
+                    <div className="text-body-secondary small mb-1">{item.label}</div>
+                    <div className="fs-3 fw-bold">{item.value}</div>
+                  </div>
+                  <span className="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle p-2 rounded-3 fs-5">
+                    <i className={`bi ${item.icon}`} />
+                  </span>
+                </div>
+              </div>
+            </div>
+          ))}
         </div>
       )}
 
@@ -72,7 +101,7 @@ export function PrincipalApprovalsView({ terms, onRefreshCore }: PrincipalApprov
                   </td>
                   <td>
                     {lv.status === 'PENDING' && (
-                      <div className="d-flex gap-2">
+                      <div className="d-flex flex-wrap gap-2">
                         <Button
                           size="sm"
                           variant="primary"

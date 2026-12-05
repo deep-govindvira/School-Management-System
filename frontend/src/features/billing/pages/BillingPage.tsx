@@ -1,6 +1,7 @@
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
+import { Loader } from '../../../components/common/Loader';
 import { useAuth } from '../../auth';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { formatCurrencyMinor } from '../../../utils/formatDate';
@@ -19,6 +20,7 @@ export function BillingPage() {
     ledger,
     expenses,
     financialReport,
+    loading,
     recordExpense,
     batchGenerateInvoices,
     payInvoice,
@@ -26,6 +28,8 @@ export function BillingPage() {
 
   return (
     <>
+      <Loader loading={loading} message="Loading billing & financial data..." />
+
       {hasPerm('FINANCIAL_REPORTS_READ') && financialReport && (
         <FinancialKpis report={financialReport} />
       )}

@@ -14,25 +14,31 @@ export function useSchoolSetup() {
   const [users, setUsers] = useState<UserSummaryDto[]>([]);
   const [subjects, setSubjects] = useState<SubjectDto[]>([]);
   const [allocations, setAllocations] = useState<AllocationDto[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const [c, u, sub, alloc] = await Promise.all([
-      platformService.listCampuses(),
-      platformService.listUsers(),
-      academicService.listSubjects(),
-      academicService.listAllocations(),
-    ]);
-    setCampuses(c);
-    setUsers(u);
-    setSubjects(sub);
-    setAllocations(alloc);
+    setLoading(true);
+    try {
+      const [c, u, sub, alloc] = await Promise.all([
+        platformService.listCampuses(),
+        platformService.listUsers(),
+        academicService.listSubjects(),
+        academicService.listAllocations(),
+      ]);
+      setCampuses(c);
+      setUsers(u);
+      setSubjects(sub);
+      setAllocations(alloc);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   useEffect(() => {
     void load().catch(notifyError);
   }, [load, notifyError]);
 
-  return { campuses, users, subjects, allocations, reload: load };
+  return { campuses, users, subjects, allocations, loading, reload: load };
 }
 
 export function useTimetableHomework() {
@@ -43,24 +49,30 @@ export function useTimetableHomework() {
   const [allocations, setAllocations] = useState<AllocationDto[]>([]);
   const [performance, setPerformance] = useState<StudentPerformanceDto[]>([]);
   const [allocId, setAllocId] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const canWriteHw = hasPerm('HOMEWORK_WRITE');
   const canPerf = hasPerm('GRADEBOOK_WRITE') || hasPerm('SCHOOL_REPORTS_READ');
 
   const load = useCallback(async () => {
-    const [tt, hw, al] = await Promise.all([
-      hasPerm('TIMETABLE_READ') ? academicService.listTimetable() : Promise.resolve([]),
-      hasPerm('HOMEWORK_READ') ? academicService.listHomework() : Promise.resolve([]),
-      academicService.listAllocations(),
-    ]);
-    setSlots(tt);
-    setHomeworks(hw);
-    setAllocations(al);
-    if (al.length > 0) {
-      setAllocId((prev) => prev || al[0].id);
-    }
-    if (canPerf) {
-      setPerformance(await gradebookService.getStudentPerformance());
+    setLoading(true);
+    try {
+      const [tt, hw, al] = await Promise.all([
+        hasPerm('TIMETABLE_READ') ? academicService.listTimetable() : Promise.resolve([]),
+        hasPerm('HOMEWORK_READ') ? academicService.listHomework() : Promise.resolve([]),
+        academicService.listAllocations(),
+      ]);
+      setSlots(tt);
+      setHomeworks(hw);
+      setAllocations(al);
+      if (al.length > 0) {
+        setAllocId((prev) => prev || al[0].id);
+      }
+      if (canPerf) {
+        setPerformance(await gradebookService.getStudentPerformance());
+      }
+    } finally {
+      setLoading(false);
     }
   }, [hasPerm, canPerf]);
 
@@ -81,6 +93,7 @@ export function useTimetableHomework() {
     performance,
     allocId,
     setAllocId,
+    loading,
     canWriteHw,
     canPerf,
     assignHomework,

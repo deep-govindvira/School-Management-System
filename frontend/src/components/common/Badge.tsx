@@ -6,11 +6,11 @@ interface BadgeProps {
 }
 
 const TONE_MAP: Record<NonNullable<BadgeProps['tone']>, string> = {
-  default: 'text-bg-secondary',
-  green: 'text-bg-success',
-  red: 'text-bg-danger',
-  amber: 'text-bg-warning',
-  blue: 'text-bg-primary',
+  default: 'bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle',
+  green: 'bg-success-subtle text-success-emphasis border border-success-subtle',
+  red: 'bg-danger-subtle text-danger-emphasis border border-danger-subtle',
+  amber: 'bg-warning-subtle text-warning-emphasis border border-warning-subtle',
+  blue: 'bg-primary-subtle text-primary-emphasis border border-primary-subtle',
 };
 
 export function Badge({ tone = 'default', children }: BadgeProps) {

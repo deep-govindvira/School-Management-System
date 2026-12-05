@@ -3,6 +3,7 @@ import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
+import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { useTimetableHomework } from '../hooks/useAcademicData';
 
@@ -15,6 +16,7 @@ export function TimetableHomeworkView() {
     performance,
     allocId,
     setAllocId,
+    loading,
     canWriteHw,
     canPerf,
     assignHomework,
@@ -37,6 +39,8 @@ export function TimetableHomeworkView() {
 
   return (
     <>
+      <Loader loading={loading} message="Loading timetable & homework..." />
+
       <Card title="Class Timetable">
         <div className="table-responsive">
           <table className="table table-hover align-middle mb-0">
@@ -71,16 +75,22 @@ export function TimetableHomeworkView() {
       {canWriteHw && allocations.length > 0 && (
         <Card title="Assign Homework">
           <form onSubmit={handleAssignHomework}>
-            <div className="form-grid">
-              <select className="form-select" value={allocId} onChange={(e) => setAllocId(e.target.value)}>
-                {allocations.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.sectionName} · {a.subjectName}
-                  </option>
-                ))}
-              </select>
-              <Input placeholder="Homework Title" value={hwTitle} onChange={(e) => setHwTitle(e.target.value)} required />
-              <Input type="date" value={hwDue} onChange={(e) => setHwDue(e.target.value)} required />
+            <div className="row g-3 mb-3">
+              <div className="col-12 col-md-4">
+                <select className="form-select" value={allocId} onChange={(e) => setAllocId(e.target.value)}>
+                  {allocations.map((a) => (
+                    <option key={a.id} value={a.id}>
+                      {a.sectionName} · {a.subjectName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="col-12 col-md-4">
+                <Input placeholder="Homework Title" value={hwTitle} onChange={(e) => setHwTitle(e.target.value)} required />
+              </div>
+              <div className="col-12 col-md-4">
+                <Input type="date" value={hwDue} onChange={(e) => setHwDue(e.target.value)} required />
+              </div>
             </div>
             <textarea
               className="form-control mb-3"

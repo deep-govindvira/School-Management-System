@@ -11,14 +11,20 @@ export function useAttendance() {
   const [attendanceDate, setAttendanceDate] = useState(() => todayIsoDate());
   const [attendanceRows, setAttendanceRows] = useState<AttendanceRecordView[]>([]);
   const [myAttendance, setMyAttendance] = useState<MyAttendanceDto[]>([]);
+  const [loading, setLoading] = useState(false);
 
   const loadAttendance = useCallback(async () => {
     if (!me) return;
-    if (hasPerm('ATTENDANCE_MARK') && selectedSectionId) {
-      setAttendanceRows(await attendanceService.getAttendanceSession(selectedSectionId, attendanceDate));
-    }
-    if (me.roles.includes('STUDENT') || me.roles.includes('PARENT')) {
-      setMyAttendance(await attendanceService.getMyAttendance());
+    setLoading(true);
+    try {
+      if (hasPerm('ATTENDANCE_MARK') && selectedSectionId) {
+        setAttendanceRows(await attendanceService.getAttendanceSession(selectedSectionId, attendanceDate));
+      }
+      if (me.roles.includes('STUDENT') || me.roles.includes('PARENT')) {
+        setMyAttendance(await attendanceService.getMyAttendance());
+      }
+    } finally {
+      setLoading(false);
     }
   }, [me, hasPerm, selectedSectionId, attendanceDate]);
 
@@ -45,6 +51,7 @@ export function useAttendance() {
     attendanceRows,
     setAttendanceRows,
     myAttendance,
+    loading,
     saveAttendance,
   };
 }

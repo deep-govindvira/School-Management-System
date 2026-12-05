@@ -9,16 +9,22 @@ export function usePlatform() {
   const [tenants, setTenants] = useState<TenantSummary[]>([]);
   const [configs, setConfigs] = useState<PlatformConfigDto[]>([]);
   const [adminTenantId, setAdminTenantId] = useState('');
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const [t, c] = await Promise.all([
-      platformService.listAllTenants(),
-      platformService.listPlatformConfig(),
-    ]);
-    setTenants(t);
-    setConfigs(c);
-    if (t.length > 0) {
-      setAdminTenantId((prev) => prev || t[0].id);
+    setLoading(true);
+    try {
+      const [t, c] = await Promise.all([
+        platformService.listAllTenants(),
+        platformService.listPlatformConfig(),
+      ]);
+      setTenants(t);
+      setConfigs(c);
+      if (t.length > 0) {
+        setAdminTenantId((prev) => prev || t[0].id);
+      }
+    } finally {
+      setLoading(false);
     }
   }, []);
 
@@ -63,6 +69,7 @@ export function usePlatform() {
     configs,
     adminTenantId,
     setAdminTenantId,
+    loading,
     createTenant,
     togglePlan,
     toggleStatus,

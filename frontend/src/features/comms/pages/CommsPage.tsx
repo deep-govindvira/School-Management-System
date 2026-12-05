@@ -1,3 +1,4 @@
+import { Loader } from '../../../components/common/Loader';
 import { useAuth } from '../../auth';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { AnnouncementsView } from '../components/AnnouncementsView';
@@ -7,10 +8,12 @@ import { useComms } from '../hooks/useComms';
 export function CommsPage() {
   const { hasPerm } = useAuth();
   const { notifyError } = useWorkspace();
-  const { announcements, deliveries, auditLogs, publishAnnouncement, refreshDeliveries } = useComms();
+  const { announcements, deliveries, auditLogs, loading, publishAnnouncement, refreshDeliveries } = useComms();
 
   return (
     <>
+      <Loader loading={loading} message="Loading communications & audit logs..." />
+
       <AnnouncementsView
         announcements={announcements}
         deliveries={deliveries}

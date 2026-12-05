@@ -59,35 +59,49 @@ export function EnrollStudentForm({
       }
     >
       <form onSubmit={handleSubmit}>
-        <div className="form-grid">
-          <Input
-            placeholder="Admission No (e.g. GW-2026-099)"
-            value={admissionNo}
-            onChange={(e) => setAdmissionNo(e.target.value)}
-            required
-          />
-          <Input placeholder="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
-          <Input placeholder="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
-          <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
-          <select className="form-select" value={selectedSectionId} onChange={(e) => onChangeSection(e.target.value)}>
-            {sections.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.gradeName} — {s.name}
-              </option>
-            ))}
-          </select>
-          <Input
-            type="email"
-            placeholder="Guardian Email (optional)"
-            value={guardianEmail}
-            onChange={(e) => setGuardianEmail(e.target.value)}
-          />
-          <input
-            type="file"
-            className="form-control"
-            onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
-            title="Optional document upload"
-          />
+        <div className="row g-3 mb-3">
+          <div className="col-12 col-sm-6 col-lg-3">
+            <Input
+              placeholder="Admission No (e.g. GW-2026-099)"
+              value={admissionNo}
+              onChange={(e) => setAdmissionNo(e.target.value)}
+              required
+            />
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <Input placeholder="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <Input placeholder="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
+          </div>
+          <div className="col-12 col-sm-6 col-lg-3">
+            <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
+          </div>
+          <div className="col-12 col-sm-6 col-lg-4">
+            <select className="form-select" value={selectedSectionId} onChange={(e) => onChangeSection(e.target.value)}>
+              {sections.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.gradeName} — {s.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="col-12 col-sm-6 col-lg-4">
+            <Input
+              type="email"
+              placeholder="Guardian Email (optional)"
+              value={guardianEmail}
+              onChange={(e) => setGuardianEmail(e.target.value)}
+            />
+          </div>
+          <div className="col-12 col-lg-4">
+            <input
+              type="file"
+              className="form-control"
+              onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
+              title="Optional document upload"
+            />
+          </div>
         </div>
         <Button variant="primary" type="submit">Enroll Student</Button>
       </form>

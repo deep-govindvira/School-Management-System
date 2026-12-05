@@ -8,14 +8,20 @@ export function useStudents() {
   const { hasPerm } = useAuth();
   const { years, selectedSectionId, notify, notifyError } = useWorkspace();
   const [students, setStudents] = useState<StudentRowDto[]>([]);
+  const [loading, setLoading] = useState(false);
 
   const loadStudents = useCallback(async () => {
     if (!hasPerm('STUDENT_READ')) {
       setStudents([]);
       return;
     }
-    const list = await studentService.listStudents();
-    setStudents(list);
+    setLoading(true);
+    try {
+      const list = await studentService.listStudents();
+      setStudents(list);
+    } finally {
+      setLoading(false);
+    }
   }, [hasPerm]);
 
   useEffect(() => {
@@ -69,5 +75,5 @@ export function useStudents() {
     window.open(res.url, '_blank');
   };
 
-  return { students, loadStudents, enrollStudent, openDocument };
+  return { students, loading, loadStudents, enrollStudent, openDocument };
 }

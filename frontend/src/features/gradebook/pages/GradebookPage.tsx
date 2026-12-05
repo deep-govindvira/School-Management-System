@@ -1,3 +1,4 @@
+import { Loader } from '../../../components/common/Loader';
 import { useAuth } from '../../auth';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { MarksEntryTable } from '../components/MarksEntryTable';
@@ -16,6 +17,7 @@ export function GradebookPage() {
     setScores,
     myScores,
     reportCards,
+    loading,
     saveScores,
     generateReportCards,
     refreshReportCards,
@@ -25,6 +27,8 @@ export function GradebookPage() {
 
   return (
     <>
+      <Loader loading={loading} message="Loading gradebook & report cards..." />
+
       {(hasPerm('GRADEBOOK_WRITE') || hasPerm('SCHOOL_REPORTS_READ')) && (
         <MarksEntryTable
           assessments={assessments}

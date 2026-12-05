@@ -7,9 +7,9 @@ interface DemoAccountsListProps {
 
 export function DemoAccountsList({ onSelect }: DemoAccountsListProps) {
   return (
-    <div style={{ marginTop: 20, paddingTop: 16, borderTop: '1px solid var(--border)' }}>
-      <div style={{ fontSize: '0.78rem', color: 'var(--muted)', marginBottom: 8 }}>Quick-Fill Demo Users</div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+    <div className="mt-4 pt-3 border-top">
+      <div className="small text-body-secondary mb-2">Quick-Fill Demo Users</div>
+      <div className="d-flex flex-wrap gap-2">
         {DEMO_USERS.map((u) => (
           <Button key={u.email} type="button" size="sm" onClick={() => onSelect(u.slug, u.email)}>
             {u.label}

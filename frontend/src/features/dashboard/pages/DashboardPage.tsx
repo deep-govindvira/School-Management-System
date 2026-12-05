@@ -9,33 +9,31 @@ export function DashboardPage() {
 
   if (!me) return null;
 
+  const kpis = [
+    { label: 'Active Students', value: me.stats.activeStudents, icon: 'bi-people-fill' },
+    { label: 'Sections', value: me.stats.sections, icon: 'bi-grid-1x2-fill' },
+    { label: 'Pending Fees', value: formatCurrencyMinor(me.stats.pendingFeesMinor), icon: 'bi-wallet2' },
+    { label: "Today's Attendance", value: me.stats.todayAttendanceSessions, icon: 'bi-calendar2-check-fill' },
+  ];
+
   return (
     <>
-      <div className="kpi-grid">
-        <div className="card shadow-sm border-0">
-          <div className="card-body">
-            <div className="text-secondary small mb-1">Active Students</div>
-            <div className="fs-3 fw-bold">{me.stats.activeStudents}</div>
+      <div className="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3 mb-4">
+        {kpis.map((item) => (
+          <div key={item.label} className="col">
+            <div className="card shadow-sm h-100">
+              <div className="card-body d-flex align-items-center justify-content-between gap-3">
+                <div>
+                  <div className="text-body-secondary small mb-1">{item.label}</div>
+                  <div className="fs-3 fw-bold">{item.value}</div>
+                </div>
+                <span className="badge bg-primary-subtle text-primary-emphasis border border-primary-subtle p-2 rounded-3 fs-5">
+                  <i className={`bi ${item.icon}`} />
+                </span>
+              </div>
+            </div>
           </div>
-        </div>
-        <div className="card shadow-sm border-0">
-          <div className="card-body">
-            <div className="text-secondary small mb-1">Sections</div>
-            <div className="fs-3 fw-bold">{me.stats.sections}</div>
-          </div>
-        </div>
-        <div className="card shadow-sm border-0">
-          <div className="card-body">
-            <div className="text-secondary small mb-1">Pending Fees</div>
-            <div className="fs-3 fw-bold">{formatCurrencyMinor(me.stats.pendingFeesMinor)}</div>
-          </div>
-        </div>
-        <div className="card shadow-sm border-0">
-          <div className="card-body">
-            <div className="text-secondary small mb-1">Today&apos;s Attendance Sessions</div>
-            <div className="fs-3 fw-bold">{me.stats.todayAttendanceSessions}</div>
-          </div>
-        </div>
+        ))}
       </div>
 
       <Card title="Academic Sections & Terms">

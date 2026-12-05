@@ -27,18 +27,24 @@ export function AttendanceMarker({
 }: AttendanceMarkerProps) {
   return (
     <Card>
-      <div className="d-flex flex-wrap gap-3 align-items-center mb-3">
-        <select className="form-select" style={{ maxWidth: 260 }} value={selectedSectionId} onChange={(e) => onChangeSection(e.target.value)}>
-          {sections.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.gradeName} — {s.name}
-            </option>
-          ))}
-        </select>
-        <input className="form-control" style={{ maxWidth: 180 }} type="date" value={attendanceDate} onChange={(e) => onChangeDate(e.target.value)} />
-        <Button variant="primary" onClick={() => void onSave()}>
-          Save Attendance
-        </Button>
+      <div className="row g-2 align-items-center mb-3">
+        <div className="col-12 col-sm-5 col-md-4">
+          <select className="form-select" value={selectedSectionId} onChange={(e) => onChangeSection(e.target.value)}>
+            {sections.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.gradeName} — {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="col-12 col-sm-4 col-md-3">
+          <input className="form-control" type="date" value={attendanceDate} onChange={(e) => onChangeDate(e.target.value)} />
+        </div>
+        <div className="col-12 col-sm-auto">
+          <Button variant="primary" onClick={() => void onSave()}>
+            Save Attendance
+          </Button>
+        </div>
       </div>
 
       <div className="table-responsive">

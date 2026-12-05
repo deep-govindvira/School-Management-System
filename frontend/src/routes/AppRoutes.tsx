@@ -56,84 +56,88 @@ export function AppRoutes() {
   return (
     <ProtectedRoute>
       {me && (
-        <div className="app-layout">
-          <Sidebar
-            me={me}
-            activeTab={activeTab}
-            hasPerm={hasPerm}
-            onSelectTab={selectTab}
-            onLogout={logout}
-          />
+        <div className="container-fluid p-0 min-vh-100 bg-body-tertiary">
+          <div className="row g-0 min-vh-100">
+            <Sidebar
+              me={me}
+              activeTab={activeTab}
+              hasPerm={hasPerm}
+              onSelectTab={selectTab}
+              onLogout={logout}
+            />
 
-          <div className="app-main-shell">
-            <main className="app-main p-4">
+            <div className="col-12 col-lg-9 col-xl-10 d-flex flex-column min-vh-100">
               <Header
                 activeTab={activeTab}
                 activeYearName={years[0]?.name}
                 enabledFeatures={me.enabledFeatures}
               />
 
-              <AlertBanner banner={banner} />
+              <main className="flex-grow-1 p-3 p-md-4">
+                <div className="container-xxl px-0">
+                  <AlertBanner banner={banner} />
 
-              {activeTab === 'dashboard' && <DashboardPage />}
+                  {activeTab === 'dashboard' && <DashboardPage />}
 
-              {activeTab === 'platform' && (
-                <ProtectedRoute requiredAnyPermissions={['PLATFORM_ADMIN']}>
-                  <PlatformPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'platform' && (
+                    <ProtectedRoute requiredAnyPermissions={['PLATFORM_ADMIN']}>
+                      <PlatformPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'school_setup' && (
-                <ProtectedRoute requiredAnyPermissions={['SCHOOL_SETUP_MANAGE']}>
-                  <SchoolSetupPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'school_setup' && (
+                    <ProtectedRoute requiredAnyPermissions={['SCHOOL_SETUP_MANAGE']}>
+                      <SchoolSetupPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'principal' && (
-                <ProtectedRoute requiredAnyPermissions={['APPROVALS_MANAGE', 'SCHOOL_REPORTS_READ']}>
-                  <PrincipalApprovalsPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'principal' && (
+                    <ProtectedRoute requiredAnyPermissions={['APPROVALS_MANAGE', 'SCHOOL_REPORTS_READ']}>
+                      <PrincipalApprovalsPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'directory' && (
-                <ProtectedRoute requiredAnyPermissions={['STUDENT_READ']}>
-                  <StudentsPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'directory' && (
+                    <ProtectedRoute requiredAnyPermissions={['STUDENT_READ']}>
+                      <StudentsPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'timetable' && (
-                <ProtectedRoute requiredAnyPermissions={['TIMETABLE_READ', 'HOMEWORK_READ']}>
-                  <TimetableHomeworkPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'timetable' && (
+                    <ProtectedRoute requiredAnyPermissions={['TIMETABLE_READ', 'HOMEWORK_READ']}>
+                      <TimetableHomeworkPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'attendance' && (
-                <ProtectedRoute requiredAnyPermissions={['ATTENDANCE_READ']}>
-                  <AttendancePage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'attendance' && (
+                    <ProtectedRoute requiredAnyPermissions={['ATTENDANCE_READ']}>
+                      <AttendancePage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'gradebook' && (
-                <ProtectedRoute requiredAnyPermissions={['GRADEBOOK_READ']}>
-                  <GradebookPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'gradebook' && (
+                    <ProtectedRoute requiredAnyPermissions={['GRADEBOOK_READ']}>
+                      <GradebookPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'billing' && (
-                <ProtectedRoute requiredAnyPermissions={['BILLING_MANAGE', 'BILLING_PAY', 'FINANCIAL_REPORTS_READ']}>
-                  <BillingPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'billing' && (
+                    <ProtectedRoute requiredAnyPermissions={['BILLING_MANAGE', 'BILLING_PAY', 'FINANCIAL_REPORTS_READ']}>
+                      <BillingPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'library' && (
-                <ProtectedRoute requiredAnyPermissions={['LIBRARY_READ']}>
-                  <LibraryPage />
-                </ProtectedRoute>
-              )}
+                  {activeTab === 'library' && (
+                    <ProtectedRoute requiredAnyPermissions={['LIBRARY_READ']}>
+                      <LibraryPage />
+                    </ProtectedRoute>
+                  )}
 
-              {activeTab === 'comms' && <CommsPage />}
-            </main>
-            <Footer />
+                  {activeTab === 'comms' && <CommsPage />}
+                </div>
+              </main>
+              <Footer />
+            </div>
           </div>
         </div>
       )}

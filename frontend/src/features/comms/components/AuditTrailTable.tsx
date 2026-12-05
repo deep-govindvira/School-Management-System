@@ -37,7 +37,7 @@ export function AuditTrailTable({ auditLogs }: { auditLogs: AuditLogDto[] }) {
                     ) : (
                       <div className="d-flex flex-wrap gap-1">
                         {items.map((item) => (
-                          <span key={item.label} className="badge rounded-pill text-bg-light border text-dark fw-normal">
+                          <span key={item.label} className="badge rounded-pill bg-secondary-subtle text-secondary-emphasis border border-secondary-subtle fw-normal">
                             <strong>{item.label}:</strong> {item.value}
                           </span>
                         ))}

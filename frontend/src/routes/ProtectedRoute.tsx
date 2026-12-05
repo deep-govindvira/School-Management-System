@@ -3,6 +3,7 @@ import { Button } from '../components/common/Button';
 import { Card } from '../components/common/Card';
 import { Loader } from '../components/common/Loader';
 import { LoginPage, useAuth } from '../features/auth';
+import { useDelayedLoading } from '../hooks/useDelayedLoading';
 
 interface ProtectedRouteProps {
   requiredAnyPermissions?: string[];
@@ -11,25 +12,40 @@ interface ProtectedRouteProps {
 
 export function ProtectedRoute({ requiredAnyPermissions, children }: ProtectedRouteProps) {
   const { session, me, authError, logout, hasPerm } = useAuth();
+  const showShellLoader = useDelayedLoading(Boolean(session && !me && !authError), 2000);
 
   if (!session) {
     return <LoginPage />;
   }
 
   if (!me) {
-    return (
-      <div className="login-shell">
-        <div style={{ maxWidth: 420, width: '100%' }}>
-          <Card>
-            {authError ? (
-              <>
+    if (authError) {
+      return (
+        <div className="container min-vh-100 d-flex align-items-center justify-content-center py-4 bg-body-tertiary">
+          <div className="row justify-content-center w-100">
+            <div className="col-12 col-sm-9 col-md-6 col-lg-5">
+              <Card>
                 <div className="alert alert-danger">{authError}</div>
                 <Button onClick={logout}>Back to Login</Button>
-              </>
-            ) : (
-              <Loader message="Loading tenant workspace..." />
-            )}
-          </Card>
+              </Card>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (!showShellLoader) {
+      return null;
+    }
+
+    return (
+      <div className="container min-vh-100 d-flex align-items-center justify-content-center py-4 bg-body-tertiary">
+        <div className="row justify-content-center w-100">
+          <div className="col-12 col-sm-9 col-md-6 col-lg-5">
+            <Card>
+              <Loader loading delayMs={0} message="Loading tenant workspace..." />
+            </Card>
+          </div>
         </div>
       </div>
     );

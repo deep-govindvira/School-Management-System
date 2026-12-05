@@ -27,25 +27,37 @@ export function MarksEntryTable({
 }: MarksEntryTableProps) {
   return (
     <Card>
-      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div className="d-flex flex-wrap gap-2 align-items-center">
-          <select className="form-select" style={{ minWidth: 300, width: 'auto' }} value={selectedAssessmentId} onChange={(e) => onSelectAssessment(e.target.value)}>
-            {assessments.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.sectionName} · {a.subjectName} — {a.title} (Max {a.maxMarks})
-              </option>
-            ))}
-          </select>
-          {canWrite && (
-            <Button variant="primary" onClick={() => void onSaveScores()}>
-              Save Marks
-            </Button>
-          )}
+      <div className="row g-2 align-items-center justify-content-between mb-3">
+        <div className="col-12 col-lg-8">
+          <div className="row g-2 align-items-center">
+            <div className="col-12 col-sm-8">
+              <select
+                className="form-select"
+                value={selectedAssessmentId}
+                onChange={(e) => onSelectAssessment(e.target.value)}
+              >
+                {assessments.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.sectionName} · {a.subjectName} — {a.title} (Max {a.maxMarks})
+                  </option>
+                ))}
+              </select>
+            </div>
+            {canWrite && (
+              <div className="col-12 col-sm-auto">
+                <Button variant="primary" onClick={() => void onSaveScores()}>
+                  Save Marks
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         {canPublish && (
-          <Button onClick={() => void onGenerateReportCards()}>
-            <i className="bi bi-file-earmark-text" /> Generate Report Cards
-          </Button>
+          <div className="col-12 col-lg-auto text-lg-end">
+            <Button onClick={() => void onGenerateReportCards()}>
+              <i className="bi bi-file-earmark-text" /> Generate Report Cards
+            </Button>
+          </div>
         )}
       </div>
 
@@ -64,7 +76,7 @@ export function MarksEntryTable({
               <tr key={sc.enrollmentId}>
                 <td>{sc.admissionNo}</td>
                 <td><strong>{sc.studentName}</strong></td>
-                <td style={{ maxWidth: 140 }}>
+                <td className="col-3 col-sm-2">
                   <input
                     type="number"
                     className="form-control form-control-sm"

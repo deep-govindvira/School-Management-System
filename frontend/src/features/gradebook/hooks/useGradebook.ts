@@ -12,6 +12,7 @@ export function useGradebook() {
   const [scores, setScores] = useState<ScoreRowDto[]>([]);
   const [myScores, setMyScores] = useState<StudentScoreDetailDto[]>([]);
   const [reportCards, setReportCards] = useState<ReportCardDto[]>([]);
+  const [loading, setLoading] = useState(false);
 
   const refreshReportCards = useCallback(async () => {
     const list = await gradebookService.listReportCards();
@@ -20,18 +21,38 @@ export function useGradebook() {
 
   useEffect(() => {
     if (!me || !hasPerm('GRADEBOOK_READ')) return;
+    let cancelled = false;
+    setLoading(true);
+    const tasks: Promise<void>[] = [];
     if (hasPerm('GRADEBOOK_WRITE') || hasPerm('SCHOOL_REPORTS_READ')) {
-      void gradebookService.listAssessments().then((list) => {
-        setAssessments(list);
-        if (list.length > 0) {
-          setSelectedAssessmentId((prev) => prev || list[0].id);
-        }
-      }).catch(notifyError);
+      tasks.push(
+        gradebookService.listAssessments().then((list) => {
+          if (cancelled) return;
+          setAssessments(list);
+          if (list.length > 0) {
+            setSelectedAssessmentId((prev) => prev || list[0].id);
+          }
+        })
+      );
     }
     if (me.roles.includes('STUDENT') || me.roles.includes('PARENT')) {
-      void gradebookService.getMyScores().then(setMyScores).catch(notifyError);
+      tasks.push(
+        gradebookService.getMyScores().then((s) => {
+          if (!cancelled) setMyScores(s);
+        })
+      );
     }
-    void refreshReportCards().catch(notifyError);
+    tasks.push(refreshReportCards());
+
+    Promise.all(tasks)
+      .catch(notifyError)
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [me, hasPerm, refreshReportCards, notifyError]);
 
   useEffect(() => {
@@ -69,6 +90,7 @@ export function useGradebook() {
     setScores,
     myScores,
     reportCards,
+    loading,
     saveScores,
     generateReportCards,
     refreshReportCards,

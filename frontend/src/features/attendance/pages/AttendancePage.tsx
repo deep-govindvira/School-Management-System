@@ -1,3 +1,4 @@
+import { Loader } from '../../../components/common/Loader';
 import { useAuth } from '../../auth';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { AttendanceHistory } from '../components/AttendanceHistory';
@@ -13,6 +14,7 @@ export function AttendancePage() {
     attendanceRows,
     setAttendanceRows,
     myAttendance,
+    loading,
     saveAttendance,
   } = useAttendance();
 
@@ -20,6 +22,7 @@ export function AttendancePage() {
 
   return (
     <>
+      <Loader loading={loading} message="Loading attendance records..." />
       {hasPerm('ATTENDANCE_MARK') && (
         <AttendanceMarker
           sections={sections}

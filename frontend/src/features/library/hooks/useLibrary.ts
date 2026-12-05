@@ -13,13 +13,19 @@ export function useLibrary() {
   const [loans, setLoans] = useState<LoanDto[]>([]);
   const [issueBookId, setIssueBookId] = useState('');
   const [issueStudentId, setIssueStudentId] = useState('');
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!hasPerm('LIBRARY_READ')) return;
-    const [b, l] = await Promise.all([libraryService.listBooks(), libraryService.listLoans()]);
-    setBooks(b);
-    setLoans(l);
-    if (b.length > 0) setIssueBookId((prev) => prev || b[0].id);
+    setLoading(true);
+    try {
+      const [b, l] = await Promise.all([libraryService.listBooks(), libraryService.listLoans()]);
+      setBooks(b);
+      setLoans(l);
+      if (b.length > 0) setIssueBookId((prev) => prev || b[0].id);
+    } finally {
+      setLoading(false);
+    }
   }, [hasPerm]);
 
   useEffect(() => {
@@ -67,6 +73,7 @@ export function useLibrary() {
     setIssueBookId,
     issueStudentId,
     setIssueStudentId,
+    loading,
     addBook,
     issueSelectedBook,
     returnBook,

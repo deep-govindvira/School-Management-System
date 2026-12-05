@@ -10,16 +10,22 @@ export function useComms() {
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDeliveryDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
-    const [ann, notifs] = await Promise.all([
-      commsService.listAnnouncements(),
-      commsService.listNotifications(),
-    ]);
-    setAnnouncements(ann);
-    setDeliveries(notifs);
-    if (hasPerm('AUDIT_READ')) {
-      setAuditLogs(await commsService.listAuditLogs());
+    setLoading(true);
+    try {
+      const [ann, notifs] = await Promise.all([
+        commsService.listAnnouncements(),
+        commsService.listNotifications(),
+      ]);
+      setAnnouncements(ann);
+      setDeliveries(notifs);
+      if (hasPerm('AUDIT_READ')) {
+        setAuditLogs(await commsService.listAuditLogs());
+      }
+    } finally {
+      setLoading(false);
     }
   }, [hasPerm]);
 
@@ -42,6 +48,7 @@ export function useComms() {
     announcements,
     deliveries,
     auditLogs,
+    loading,
     publishAnnouncement,
     refreshDeliveries,
   };

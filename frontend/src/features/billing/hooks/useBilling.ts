@@ -13,26 +13,32 @@ export function useBilling() {
   const [ledger, setLedger] = useState<LedgerEntryDto[]>([]);
   const [expenses, setExpenses] = useState<ExpenseDto[]>([]);
   const [financialReport, setFinancialReport] = useState<FinancialReportDto | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const load = useCallback(async () => {
     if (!me) return;
     if (!(hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY') || hasPerm('FINANCIAL_REPORTS_READ'))) return;
 
-    const [fs, inv] = await Promise.all([
-      billingService.listFeeStructures(),
-      billingService.listInvoices(),
-    ]);
-    setFeeStructures(fs);
-    setInvoices(inv);
+    setLoading(true);
+    try {
+      const [fs, inv] = await Promise.all([
+        billingService.listFeeStructures(),
+        billingService.listInvoices(),
+      ]);
+      setFeeStructures(fs);
+      setInvoices(inv);
 
-    if (hasPerm('BILLING_MANAGE')) {
-      setLedger(await billingService.listLedger());
-    }
-    if (hasPerm('FINANCIAL_REPORTS_READ') || hasPerm('EXPENSES_MANAGE')) {
-      setExpenses(await billingService.listExpenses());
-    }
-    if (hasPerm('FINANCIAL_REPORTS_READ')) {
-      setFinancialReport(await billingService.getFinancialReport());
+      if (hasPerm('BILLING_MANAGE')) {
+        setLedger(await billingService.listLedger());
+      }
+      if (hasPerm('FINANCIAL_REPORTS_READ') || hasPerm('EXPENSES_MANAGE')) {
+        setExpenses(await billingService.listExpenses());
+      }
+      if (hasPerm('FINANCIAL_REPORTS_READ')) {
+        setFinancialReport(await billingService.getFinancialReport());
+      }
+    } finally {
+      setLoading(false);
     }
   }, [me, hasPerm]);
 
@@ -84,6 +90,7 @@ export function useBilling() {
     ledger,
     expenses,
     financialReport,
+    loading,
     recordExpense,
     batchGenerateInvoices,
     payInvoice,
