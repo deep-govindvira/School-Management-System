@@ -38,6 +38,32 @@ import type {
 
 type Tab = 'dashboard' | 'directory' | 'attendance' | 'gradebook' | 'billing' | 'library' | 'platform' | 'comms';
 
+function formatDetailKey(key: string): string {
+  return key
+    .replace(/([A-Z])/g, ' $1')
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (c) => c.toUpperCase())
+    .trim();
+}
+
+function formatAuditDetails(raw: string | null): { label: string; value: string }[] {
+  if (!raw) return [];
+  try {
+    const parsed = JSON.parse(raw) as unknown;
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return Object.entries(parsed as Record<string, unknown>)
+        .filter(([, v]) => v !== null && v !== undefined && String(v) !== '')
+        .map(([k, v]) => ({
+          label: formatDetailKey(k),
+          value: typeof v === 'boolean' ? (v ? 'Yes' : 'No') : String(v),
+        }));
+    }
+    return [{ label: 'Info', value: String(parsed) }];
+  } catch {
+    return [{ label: 'Info', value: raw }];
+  }
+}
+
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
   const [me, setMe] = useState<MeResponse | null>(null);
@@ -791,7 +817,21 @@ export default function App() {
                         <td>{al.actorEmail}</td>
                         <td><span className="badge badge-blue">{al.action}</span></td>
                         <td>{al.entityType}</td>
-                        <td><small>{al.detailsJson ?? '—'}</small></td>
+                        <td>
+                          {(() => {
+                            const items = formatAuditDetails(al.detailsJson);
+                            if (items.length === 0) return '—';
+                            return (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                                {items.map((item) => (
+                                  <span key={item.label} className="badge" style={{ fontWeight: 500 }}>
+                                    <strong>{item.label}:</strong> {item.value}
+                                  </span>
+                                ))}
+                              </div>
+                            );
+                          })()}
+                        </td>
                         <td>{new Date(al.createdAt).toLocaleString()}</td>
                       </tr>
                     ))}
