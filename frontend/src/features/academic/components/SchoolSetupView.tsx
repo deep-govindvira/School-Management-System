@@ -1,0 +1,196 @@
+import { useState, type FormEvent } from 'react';
+import { Badge } from '../../../components/common/Badge';
+import { Button } from '../../../components/common/Button';
+import { Card } from '../../../components/common/Card';
+import { Input } from '../../../components/common/Input';
+import { platformService } from '../../platform/services/platformService';
+import { useAuth } from '../../auth';
+import { useWorkspace } from '../../../store/workspaceStore';
+import { SCHOOL_ROLES } from '../../../utils/constants';
+import { useSchoolSetup } from '../hooks/useAcademicData';
+import { academicService } from '../services/academicService';
+
+export function SchoolSetupView() {
+  const { me } = useAuth();
+  const { years, grades, sections, notify, notifyError, refreshCore } = useWorkspace();
+  const { campuses, users, subjects, allocations, reload } = useSchoolSetup();
+
+  const [schoolName, setSchoolName] = useState(me?.tenant.name ?? '');
+  const [timezone, setTimezone] = useState(me?.tenant.timezone ?? '');
+  const [currency, setCurrency] = useState(me?.tenant.currency ?? '');
+
+  const [uEmail, setUEmail] = useState('');
+  const [uName, setUName] = useState('');
+  const [uRole, setURole] = useState('TEACHER');
+  const [uPass, setUPass] = useState('Password123!');
+
+  const [yrName, setYrName] = useState('2027-2028');
+  const [secName, setSecName] = useState('');
+  const [subCode, setSubCode] = useState('');
+  const [subName, setSubName] = useState('');
+
+  async function handleSaveSettings(e: FormEvent) {
+    e.preventDefault();
+    try {
+      await platformService.updateSchoolSettings(schoolName, timezone, currency);
+      notify('success', 'School settings saved');
+      await refreshCore();
+    } catch (err) {
+      notifyError(err);
+    }
+  }
+
+  async function handleCreateUser(e: FormEvent) {
+    e.preventDefault();
+    if (!campuses[0]) return;
+    try {
+      await platformService.createUser({
+        email: uEmail,
+        fullName: uName,
+        roleCode: uRole,
+        campusId: campuses[0].id,
+        temporaryPassword: uPass,
+      });
+      setUEmail('');
+      setUName('');
+      notify('success', `Created user (${uRole})`);
+      await reload();
+    } catch (err) {
+      notifyError(err);
+    }
+  }
+
+  return (
+    <>
+      <Card title="School Settings">
+        <form onSubmit={handleSaveSettings}>
+          <div className="form-grid">
+            <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} placeholder="School Name" required />
+            <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} placeholder="Timezone" required />
+            <Input value={currency} onChange={(e) => setCurrency(e.target.value)} placeholder="Currency" required />
+          </div>
+          <Button variant="primary" type="submit">Update School Settings</Button>
+        </form>
+      </Card>
+
+      <Card title={`Users & Roles (${users.length})`}>
+        <form onSubmit={handleCreateUser} style={{ marginBottom: 14 }}>
+          <div className="form-grid">
+            <Input type="email" placeholder="Email" value={uEmail} onChange={(e) => setUEmail(e.target.value)} required />
+            <Input placeholder="Full Name" value={uName} onChange={(e) => setUName(e.target.value)} required />
+            <select value={uRole} onChange={(e) => setURole(e.target.value)}>
+              {SCHOOL_ROLES.map((r) => (
+                <option key={r} value={r}>{r}</option>
+              ))}
+            </select>
+            <Input type="password" placeholder="Password" value={uPass} onChange={(e) => setUPass(e.target.value)} required />
+          </div>
+          <Button variant="primary" type="submit">Create User</Button>
+        </form>
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role(s)</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {users.map((u) => (
+              <tr key={u.id}>
+                <td><strong>{u.fullName}</strong></td>
+                <td>{u.email}</td>
+                <td><Badge tone="blue">{u.roles}</Badge></td>
+                <td><Badge tone="green">{u.status}</Badge></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Card>
+
+      <Card title="Academic Years, Classes & Subjects">
+        <div className="form-grid" style={{ marginBottom: 14 }}>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!campuses[0]) return;
+              await academicService.createAcademicYear(campuses[0].id, yrName, '2027-08-15', '2028-06-15');
+              notify('success', `Created Academic Year ${yrName}`);
+              await refreshCore();
+            }}
+          >
+            <Input placeholder="Year Name" value={yrName} onChange={(e) => setYrName(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Button size="sm" type="submit">Add Academic Year</Button>
+          </form>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!years[0] || !grades[0]) return;
+              await academicService.createSection(years[0].id, grades[0].id, secName, 35);
+              setSecName('');
+              notify('success', 'Class / Section created');
+              await refreshCore();
+            }}
+          >
+            <Input placeholder="Class / Section (e.g. 10-B)" value={secName} onChange={(e) => setSecName(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Button size="sm" type="submit">Add Class Section</Button>
+          </form>
+
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              await academicService.createSubject(subCode, subName);
+              setSubCode('');
+              setSubName('');
+              notify('success', 'Subject created');
+              await reload();
+            }}
+          >
+            <Input placeholder="Subject Code (e.g. ENG10)" value={subCode} onChange={(e) => setSubCode(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Input placeholder="Subject Name" value={subName} onChange={(e) => setSubName(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Button size="sm" type="submit">Add Subject</Button>
+          </form>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Academic Year</th>
+              <th>Dates</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {years.map((y) => (
+              <tr key={y.id}>
+                <td><strong>{y.name}</strong></td>
+                <td>{y.startDate} → {y.endDate}</td>
+                <td><Badge tone={y.status === 'ACTIVE' ? 'green' : 'default'}>{y.status}</Badge></td>
+                <td>
+                  {y.status !== 'ACTIVE' && (
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        await academicService.activateAcademicYear(y.id);
+                        await refreshCore();
+                      }}
+                    >
+                      Activate
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+
+        <div style={{ marginTop: 14, fontSize: '0.85rem', color: 'var(--muted)' }}>
+          Classes: {sections.map((s) => s.name).join(', ')} · Subjects: {subjects.map((s) => `${s.code} (${s.name})`).join(', ')} · Teacher Allocations: {allocations.length}
+        </div>
+      </Card>
+    </>
+  );
+}
