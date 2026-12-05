@@ -1,5 +1,6 @@
 package com.sms.shared.security;
 
+import com.sms.identity.IdentityService;
 import com.sms.platform.TenantLookupService;
 import com.sms.shared.tenant.TenantContext;
 import jakarta.servlet.FilterChain;
@@ -11,7 +12,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -52,7 +52,7 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(
             HttpSecurity http,
             TenantLookupService tenantLookupService,
-            JdbcTemplate jdbcTemplate) throws Exception {
+            IdentityService identityService) throws Exception {
 
         http
                 .csrf(AbstractHttpConfigurer::disable)
@@ -66,7 +66,7 @@ public class SecurityConfig {
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder())))
-                .addFilterAfter(new TenantContextFilter(tenantLookupService, jdbcTemplate),
+                .addFilterAfter(new TenantContextFilter(tenantLookupService, identityService),
                         BearerTokenAuthenticationFilter.class);
 
         return http.build();
@@ -89,18 +89,14 @@ public class SecurityConfig {
         return source;
     }
 
-    /**
-     * Resolves TenantContext and ActorPrincipal after JWT authentication and binds them
-     * into Java 25 ScopedValues for the remainder of the request.
-     */
     static class TenantContextFilter extends OncePerRequestFilter {
 
         private final TenantLookupService tenantLookupService;
-        private final JdbcTemplate jdbcTemplate;
+        private final IdentityService identityService;
 
-        TenantContextFilter(TenantLookupService tenantLookupService, JdbcTemplate jdbcTemplate) {
+        TenantContextFilter(TenantLookupService tenantLookupService, IdentityService identityService) {
             this.tenantLookupService = tenantLookupService;
-            this.jdbcTemplate = jdbcTemplate;
+            this.identityService = identityService;
         }
 
         @Override
@@ -131,7 +127,13 @@ public class SecurityConfig {
                 }
             }
 
-            TenantContext.ActorPrincipal actor = loadActorUnderTenant(tenantId, jwt);
+            TenantContext.ActorPrincipal actor;
+            try {
+                actor = ScopedValue.where(TenantContext.TENANT_ID, tenantId)
+                        .call(() -> identityService.loadActorForJwt(tenantId, jwt));
+            } catch (Throwable t) {
+                throw new ServletException("Failed to load tenant actor", t);
+            }
             if (actor == null) {
                 response.sendError(HttpServletResponse.SC_FORBIDDEN, "User is not provisioned in this tenant");
                 return;
@@ -174,69 +176,5 @@ public class SecurityConfig {
             }
             return null;
         }
-
-        private TenantContext.ActorPrincipal loadActorUnderTenant(UUID tenantId, Jwt jwt) {
-            try {
-                return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() -> {
-                    String sub = jwt.getSubject();
-                    String email = jwt.getClaimAsString("email");
-                    if (!StringUtils.hasText(email)) {
-                        email = jwt.getClaimAsString("cognito:username");
-                    }
-
-                    List<UserRow> users = jdbcTemplate.query(
-                            "SELECT id, email, full_name, status FROM users WHERE cognito_sub = ? OR email = ? LIMIT 1",
-                            (rs, rowNum) -> new UserRow(
-                                    UUID.fromString(rs.getString("id")),
-                                    rs.getString("email"),
-                                    rs.getString("full_name"),
-                                    rs.getString("status")
-                            ),
-                            sub, email
-                    );
-                    if (users.isEmpty() || !"ACTIVE".equals(users.getFirst().status())) {
-                        return null;
-                    }
-                    UserRow user = users.getFirst();
-
-                    // Bind actual Cognito sub UUID on first login
-                    if (StringUtils.hasText(sub)) {
-                        jdbcTemplate.update(
-                                "UPDATE users SET cognito_sub = ? WHERE id = ? AND cognito_sub <> ?",
-                                sub, user.id(), sub
-                        );
-                    }
-
-                    List<String> roles = jdbcTemplate.queryForList(
-                            """
-                            SELECT DISTINCT r.code
-                            FROM user_role_assignments ura
-                            JOIN roles r ON r.id = ura.role_id
-                            WHERE ura.user_id = ?
-                            """,
-                            String.class, user.id()
-                    );
-
-                    List<String> perms = jdbcTemplate.queryForList(
-                            """
-                            SELECT DISTINCT rp.permission_code
-                            FROM user_role_assignments ura
-                            JOIN role_permissions rp ON rp.role_id = ura.role_id
-                            WHERE ura.user_id = ?
-                            """,
-                            String.class, user.id()
-                    );
-
-                    return new TenantContext.ActorPrincipal(
-                            user.id(), tenantId, user.email(), user.fullName(),
-                            Set.copyOf(roles), Set.copyOf(perms)
-                    );
-                });
-            } catch (Throwable t) {
-                throw new IllegalStateException("Failed to load tenant actor", t);
-            }
-        }
-
-        private record UserRow(UUID id, String email, String fullName, String status) {}
     }
 }

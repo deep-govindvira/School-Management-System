@@ -2,23 +2,30 @@ package com.sms.platform;
 
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
-import java.util.List;
 import java.util.UUID;
 
 @Service
 public class TenantLookupService {
 
-    private final JdbcTemplate jdbcTemplate;
+    private static final Logger log = LoggerFactory.getLogger(TenantLookupService.class);
+
+    private final TenantRepository tenantRepository;
+    private final AuditLogRepository auditLogRepository;
     private final StringRedisTemplate redisTemplate;
 
-    public TenantLookupService(JdbcTemplate jdbcTemplate, StringRedisTemplate redisTemplate) {
-        this.jdbcTemplate = jdbcTemplate;
+    public TenantLookupService(
+            TenantRepository tenantRepository,
+            AuditLogRepository auditLogRepository,
+            StringRedisTemplate redisTemplate) {
+        this.tenantRepository = tenantRepository;
+        this.auditLogRepository = auditLogRepository;
         this.redisTemplate = redisTemplate;
     }
 
@@ -29,82 +36,57 @@ public class TenantLookupService {
             if (cached != null) {
                 return UUID.fromString(cached);
             }
-        } catch (Exception ignored) {
-            // Degrade gracefully if Valkey is unavailable
+        } catch (Exception ex) {
+            log.debug("Valkey cache lookup skipped for {}: {}", slug, ex.getMessage());
         }
 
-        List<UUID> ids = jdbcTemplate.query(
-                "SELECT id FROM tenants WHERE slug = ? AND status = 'ACTIVE'",
-                (rs, rowNum) -> UUID.fromString(rs.getString("id")),
-                slug
-        );
-        if (ids.isEmpty()) {
+        UUID id = tenantRepository.findBySlugAndStatus(slug, "ACTIVE")
+                .map(Tenant::getId)
+                .orElse(null);
+        if (id == null) {
             return null;
         }
-        UUID id = ids.getFirst();
         try {
             redisTemplate.opsForValue().set(cacheKey, id.toString(), Duration.ofMinutes(15));
-        } catch (Exception ignored) {}
+        } catch (Exception ex) {
+            log.debug("Valkey cache write skipped for {}: {}", slug, ex.getMessage());
+        }
         return id;
     }
 
     public TenantSummary getTenantBySlug(String slug) {
-        List<TenantSummary> rows = jdbcTemplate.query(
-                "SELECT id, slug, name, timezone, currency, status, subscription_plan, subscription_status, max_students FROM tenants WHERE slug = ?",
-                (rs, rowNum) -> new TenantSummary(
-                        UUID.fromString(rs.getString("id")),
-                        rs.getString("slug"),
-                        rs.getString("name"),
-                        rs.getString("timezone"),
-                        rs.getString("currency"),
-                        rs.getString("status"),
-                        rs.getString("subscription_plan"),
-                        rs.getString("subscription_status"),
-                        rs.getInt("max_students")
-                ),
-                slug
-        );
-        if (rows.isEmpty()) {
-            throw new DomainNotFoundException("School tenant not found: " + slug);
-        }
-        return rows.getFirst();
+        Tenant tenant = tenantRepository.findBySlug(slug)
+                .orElseThrow(() -> new DomainNotFoundException("School tenant not found: " + slug));
+        return toSummary(tenant);
     }
 
     public TenantSummary getCurrentTenant() {
         UUID tenantId = TenantContext.requireTenantId();
-        return jdbcTemplate.queryForObject(
-                "SELECT id, slug, name, timezone, currency, status, subscription_plan, subscription_status, max_students FROM tenants WHERE id = ?",
-                (rs, rowNum) -> new TenantSummary(
-                        UUID.fromString(rs.getString("id")),
-                        rs.getString("slug"),
-                        rs.getString("name"),
-                        rs.getString("timezone"),
-                        rs.getString("currency"),
-                        rs.getString("status"),
-                        rs.getString("subscription_plan"),
-                        rs.getString("subscription_status"),
-                        rs.getInt("max_students")
-                ),
-                tenantId
-        );
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("Tenant not found: " + tenantId));
+        return toSummary(tenant);
     }
 
     @Transactional
     public void recordAudit(String action, String entityType, String entityId, String detailsJson) {
         UUID tenantId = TenantContext.requireTenantId();
         var actor = TenantContext.currentActorOrNull();
-        jdbcTemplate.update(
-                """
-                INSERT INTO audit_logs (id, tenant_id, actor_user_id, action, entity_type, entity_id, details_json)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
-                """,
-                UUID.randomUUID(),
-                tenantId,
-                actor != null ? actor.userId() : null,
-                action,
-                entityType,
-                entityId,
-                detailsJson
+        AuditLog entry = new AuditLog();
+        entry.setId(UUID.randomUUID());
+        entry.setTenantId(tenantId);
+        entry.setActorUserId(actor != null ? actor.userId() : null);
+        entry.setAction(action);
+        entry.setEntityType(entityType);
+        entry.setEntityId(entityId);
+        entry.setDetailsJson(detailsJson);
+        auditLogRepository.save(entry);
+        log.info("Audit recorded: tenant={} action={} entityType={} entityId={}", tenantId, action, entityType, entityId);
+    }
+
+    public static TenantSummary toSummary(Tenant t) {
+        return new TenantSummary(
+                t.getId(), t.getSlug(), t.getName(), t.getTimezone(), t.getCurrency(),
+                t.getStatus(), t.getSubscriptionPlan(), t.getSubscriptionStatus(), t.getMaxStudents()
         );
     }
 
