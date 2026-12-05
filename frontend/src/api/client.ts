@@ -4,10 +4,12 @@ import type {
   AssessmentDto,
   AttendanceRecordView,
   AuditLogDto,
+  BookDto,
   FeeStructureDto,
   GradeLevelDto,
   InvoiceDto,
   LedgerEntryDto,
+  LoanDto,
   LoginResponse,
   MeResponse,
   NotificationDeliveryDto,
@@ -15,6 +17,7 @@ import type {
   ScoreRowDto,
   SectionDto,
   StudentRowDto,
+  TenantSummary,
   TermDto,
 } from '../types';
 
@@ -152,4 +155,26 @@ export const api = {
     }),
   listNotifications: () => request<NotificationDeliveryDto[]>('/api/v1/notifications'),
   listAuditLogs: () => request<AuditLogDto[]>('/api/v1/platform/audit-logs'),
+
+  listAllTenants: () => request<TenantSummary[]>('/api/v1/platform/tenants'),
+  createTenant: (slug: string, name: string, timezone = 'UTC', currency = 'USD') =>
+    request<TenantSummary>('/api/v1/platform/tenants', {
+      method: 'POST',
+      body: JSON.stringify({ slug, name, timezone, currency }),
+    }),
+
+  listBooks: () => request<BookDto[]>('/api/v1/library/books'),
+  addBook: (isbn: string, title: string, author: string, totalCopies: number) =>
+    request<BookDto>('/api/v1/library/books', {
+      method: 'POST',
+      body: JSON.stringify({ isbn, title, author, totalCopies }),
+    }),
+  listLoans: () => request<LoanDto[]>('/api/v1/library/loans'),
+  issueBook: (bookId: string, studentId: string, dueDate: string) =>
+    request<LoanDto>('/api/v1/library/loans', {
+      method: 'POST',
+      body: JSON.stringify({ bookId, studentId, dueDate }),
+    }),
+  returnBook: (loanId: string) =>
+    request<LoanDto>(`/api/v1/library/loans/${loanId}/return`, { method: 'POST' }),
 };

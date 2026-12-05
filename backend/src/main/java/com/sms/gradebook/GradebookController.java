@@ -226,8 +226,25 @@ public class GradebookController {
     @PreAuthorize("hasAuthority('GRADEBOOK_READ')")
     public List<ReportCardDto> listReportCards() {
         var actor = TenantContext.currentActorOrNull();
-        boolean parentOnly = actor != null && actor.hasRole("PARENT")
-                && !actor.hasRole("PRINCIPAL") && !actor.hasRole("TEACHER");
+        boolean isStaff = actor != null && (actor.hasRole("PRINCIPAL") || actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("TEACHER"));
+        boolean studentOnly = actor != null && actor.hasRole("STUDENT") && !isStaff;
+        boolean parentOnly = actor != null && actor.hasRole("PARENT") && !isStaff && !studentOnly;
+
+        if (studentOnly) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT rc.id, rc.enrollment_id, s.first_name || ' ' || s.last_name AS student_name,
+                           t.name AS term_name, rc.percentage, rc.gpa, rc.letter_grade, rc.status,
+                           rc.s3_object_key, rc.published_at
+                    FROM report_cards rc
+                    JOIN enrollments e ON e.id = rc.enrollment_id
+                    JOIN students s ON s.id = e.student_id
+                    JOIN terms t ON t.id = rc.term_id
+                    WHERE s.user_id = ?
+                    ORDER BY rc.created_at DESC
+                    """,
+                    this::mapReportCard, actor.userId());
+        }
 
         String sql = parentOnly
                 ? """

@@ -43,6 +43,7 @@ cd frontend
 npm install
 npm run dev
 ```
-Open **http://localhost:5173** and sign in with any of the seeded demo users (password: `Password123!`):
-- `greenwood` tenant: `principal@greenwood.edu`, `teacher@greenwood.edu`, `bursar@greenwood.edu`, `parent@greenwood.edu`
-- `riverside` tenant: `principal@riverside.edu`
+Open **http://localhost:5173** and sign in with any of the seeded demo users across the 8 roles (password: `Password123!`):
+- `platform` tenant (`SUPER_ADMIN`): `superadmin@educloud.local`
+- `greenwood` tenant: `admin@greenwood.edu` (`SCHOOL_ADMIN`), `principal@greenwood.edu` (`PRINCIPAL`), `teacher@greenwood.edu` (`TEACHER`), `accountant@greenwood.edu` (`ACCOUNTANT`), `parent@greenwood.edu` (`PARENT`), `student@greenwood.edu` (`STUDENT`), `librarian@greenwood.edu` (`LIBRARIAN`)
+- `riverside` tenant: `principal@riverside.edu` (`PRINCIPAL`)

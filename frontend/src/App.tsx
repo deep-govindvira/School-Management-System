@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
   Bell,
+  BookMarked,
   BookOpen,
+  Building2,
   CalendarCheck,
   CreditCard,
   FileText,
@@ -19,19 +21,22 @@ import type {
   AssessmentDto,
   AttendanceRecordView,
   AuditLogDto,
+  BookDto,
   FeeStructureDto,
   InvoiceDto,
   LedgerEntryDto,
+  LoanDto,
   MeResponse,
   NotificationDeliveryDto,
   ReportCardDto,
   ScoreRowDto,
   SectionDto,
   StudentRowDto,
+  TenantSummary,
   TermDto,
 } from './types';
 
-type Tab = 'dashboard' | 'directory' | 'attendance' | 'gradebook' | 'billing' | 'comms';
+type Tab = 'dashboard' | 'directory' | 'attendance' | 'gradebook' | 'billing' | 'library' | 'platform' | 'comms';
 
 export default function App() {
   const [session, setSession] = useState<AuthSession | null>(() => loadSession());
@@ -60,6 +65,19 @@ export default function App() {
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDeliveryDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
+  const [books, setBooks] = useState<BookDto[]>([]);
+  const [loans, setLoans] = useState<LoanDto[]>([]);
+  const [tenants, setTenants] = useState<TenantSummary[]>([]);
+
+  // Library & Tenant forms
+  const [bookIsbn, setBookIsbn] = useState('');
+  const [bookTitle, setBookTitle] = useState('');
+  const [bookAuthor, setBookAuthor] = useState('');
+  const [bookCopies, setBookCopies] = useState(3);
+  const [issueBookId, setIssueBookId] = useState('');
+  const [issueStudentId, setIssueStudentId] = useState('');
+  const [newTenantSlug, setNewTenantSlug] = useState('');
+  const [newTenantName, setNewTenantName] = useState('');
 
   // Enroll Student Form State
   const [newAdmNo, setNewAdmNo] = useState('');
@@ -79,11 +97,12 @@ export default function App() {
     try {
       const profile = await api.me();
       setMe(profile);
+      const canReadStudents = profile.permissions.includes('STUDENT_READ');
       const [yrs, tms, secs, studs] = await Promise.all([
         api.listAcademicYears(),
         api.listTerms(),
         api.listSections(),
-        api.listStudents(),
+        canReadStudents ? api.listStudents() : Promise.resolve([]),
       ]);
       setYears(yrs);
       setTerms(tms);
@@ -91,6 +110,9 @@ export default function App() {
       setStudents(studs);
       if (secs.length > 0 && !selectedSectionId) {
         setSelectedSectionId(secs[0].id);
+      }
+      if (studs.length > 0 && !issueStudentId) {
+        setIssueStudentId(studs[0].id);
       }
     } catch (err) {
       setBanner({ type: 'error', text: err instanceof Error ? err.message : 'Failed to load profile' });
@@ -121,6 +143,14 @@ export default function App() {
       if (hasPerm('BILLING_MANAGE')) {
         void api.listLedger().then(setLedger);
       }
+    } else if (tab === 'library' && hasPerm('LIBRARY_READ')) {
+      void api.listBooks().then((b) => {
+        setBooks(b);
+        if (b.length > 0 && !issueBookId) setIssueBookId(b[0].id);
+      });
+      void api.listLoans().then(setLoans);
+    } else if (tab === 'platform' && hasPerm('PLATFORM_ADMIN')) {
+      void api.listAllTenants().then(setTenants);
     } else if (tab === 'comms') {
       void api.listAnnouncements().then(setAnnouncements);
       void api.listNotifications().then(setDeliveries);
@@ -302,18 +332,34 @@ export default function App() {
         <button className={`nav-btn ${tab === 'dashboard' ? 'active' : ''}`} onClick={() => setTab('dashboard')}>
           <LayoutDashboard size={17} /> Dashboard
         </button>
-        <button className={`nav-btn ${tab === 'directory' ? 'active' : ''}`} onClick={() => setTab('directory')}>
-          <Users size={17} /> Students & Directory
-        </button>
-        <button className={`nav-btn ${tab === 'attendance' ? 'active' : ''}`} onClick={() => setTab('attendance')}>
-          <CalendarCheck size={17} /> Attendance
-        </button>
-        <button className={`nav-btn ${tab === 'gradebook' ? 'active' : ''}`} onClick={() => setTab('gradebook')}>
-          <BookOpen size={17} /> Gradebook & PDFs
-        </button>
+        {hasPerm('PLATFORM_ADMIN') && (
+          <button className={`nav-btn ${tab === 'platform' ? 'active' : ''}`} onClick={() => setTab('platform')}>
+            <Building2 size={17} /> Platform Tenants
+          </button>
+        )}
+        {hasPerm('STUDENT_READ') && (
+          <button className={`nav-btn ${tab === 'directory' ? 'active' : ''}`} onClick={() => setTab('directory')}>
+            <Users size={17} /> Students & Directory
+          </button>
+        )}
+        {hasPerm('ATTENDANCE_READ') && (
+          <button className={`nav-btn ${tab === 'attendance' ? 'active' : ''}`} onClick={() => setTab('attendance')}>
+            <CalendarCheck size={17} /> Attendance
+          </button>
+        )}
+        {hasPerm('GRADEBOOK_READ') && (
+          <button className={`nav-btn ${tab === 'gradebook' ? 'active' : ''}`} onClick={() => setTab('gradebook')}>
+            <BookOpen size={17} /> Gradebook & PDFs
+          </button>
+        )}
         {(hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY')) && (
           <button className={`nav-btn ${tab === 'billing' ? 'active' : ''}`} onClick={() => setTab('billing')}>
             <CreditCard size={17} /> Fees & Ledger
+          </button>
+        )}
+        {hasPerm('LIBRARY_READ') && (
+          <button className={`nav-btn ${tab === 'library' ? 'active' : ''}`} onClick={() => setTab('library')}>
+            <BookMarked size={17} /> Library
           </button>
         )}
         <button className={`nav-btn ${tab === 'comms' ? 'active' : ''}`} onClick={() => setTab('comms')}>
@@ -753,6 +799,174 @@ export default function App() {
                 </table>
               </div>
             )}
+          </>
+        )}
+
+        {tab === 'library' && (
+          <>
+            {hasPerm('LIBRARY_MANAGE') && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Add Book &amp; Issue Loan</h3>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      await api.addBook(bookIsbn, bookTitle, bookAuthor, bookCopies);
+                      setBookIsbn('');
+                      setBookTitle('');
+                      setBookAuthor('');
+                      setBanner({ type: 'success', text: 'Book added to catalog' });
+                      setBooks(await api.listBooks());
+                    } catch (err) {
+                      showErr(err);
+                    }
+                  }}
+                  style={{ marginBottom: 16 }}
+                >
+                  <div className="form-grid">
+                    <input placeholder="ISBN" value={bookIsbn} onChange={(e) => setBookIsbn(e.target.value)} required />
+                    <input placeholder="Title" value={bookTitle} onChange={(e) => setBookTitle(e.target.value)} required />
+                    <input placeholder="Author" value={bookAuthor} onChange={(e) => setBookAuthor(e.target.value)} required />
+                    <input type="number" min={1} value={bookCopies} onChange={(e) => setBookCopies(Number(e.target.value))} required />
+                  </div>
+                  <button className="btn btn-primary" type="submit">Add Book</button>
+                </form>
+
+                {books.length > 0 && students.length > 0 && (
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      try {
+                        await api.issueBook(issueBookId, issueStudentId, '2026-12-20');
+                        setBanner({ type: 'success', text: 'Book issued to student' });
+                        const [b, l] = await Promise.all([api.listBooks(), api.listLoans()]);
+                        setBooks(b);
+                        setLoans(l);
+                      } catch (err) {
+                        showErr(err);
+                      }
+                    }}
+                  >
+                    <div className="form-grid">
+                      <select value={issueBookId} onChange={(e) => setIssueBookId(e.target.value)}>
+                        {books.map((b) => (
+                          <option key={b.id} value={b.id}>{b.title} ({b.availableCopies} avail)</option>
+                        ))}
+                      </select>
+                      <select value={issueStudentId} onChange={(e) => setIssueStudentId(e.target.value)}>
+                        {students.map((st) => (
+                          <option key={st.id} value={st.id}>{st.firstName} {st.lastName} ({st.admissionNo})</option>
+                        ))}
+                      </select>
+                    </div>
+                    <button className="btn" type="submit">Issue Selected Book</button>
+                  </form>
+                )}
+              </div>
+            )}
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Library Catalog</h3>
+              <table>
+                <thead>
+                  <tr><th>ISBN</th><th>Title</th><th>Author</th><th>Total</th><th>Available</th></tr>
+                </thead>
+                <tbody>
+                  {books.map((b) => (
+                    <tr key={b.id}>
+                      <td>{b.isbn}</td>
+                      <td><strong>{b.title}</strong></td>
+                      <td>{b.author}</td>
+                      <td>{b.totalCopies}</td>
+                      <td><span className={`badge ${b.availableCopies > 0 ? 'badge-green' : 'badge-red'}`}>{b.availableCopies}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Book Loans</h3>
+              <table>
+                <thead>
+                  <tr><th>Book</th><th>Student</th><th>Issued</th><th>Due</th><th>Status</th><th>Action</th></tr>
+                </thead>
+                <tbody>
+                  {loans.map((l) => (
+                    <tr key={l.id}>
+                      <td><strong>{l.bookTitle}</strong></td>
+                      <td>{l.studentName}</td>
+                      <td>{l.issuedAt}</td>
+                      <td>{l.dueDate}</td>
+                      <td><span className={`badge ${l.status === 'RETURNED' ? 'badge-green' : 'badge-amber'}`}>{l.status}</span></td>
+                      <td>
+                        {hasPerm('LIBRARY_MANAGE') && l.status === 'ISSUED' && (
+                          <button
+                            className="btn btn-sm"
+                            onClick={async () => {
+                              await api.returnBook(l.id);
+                              const [b, ls] = await Promise.all([api.listBooks(), api.listLoans()]);
+                              setBooks(b);
+                              setLoans(ls);
+                            }}
+                          >
+                            Mark Returned
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+
+        {tab === 'platform' && hasPerm('PLATFORM_ADMIN') && (
+          <>
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>Provision New School Tenant</h3>
+              <form
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  try {
+                    await api.createTenant(newTenantSlug, newTenantName);
+                    setNewTenantSlug('');
+                    setNewTenantName('');
+                    setBanner({ type: 'success', text: 'New school tenant provisioned with default roles' });
+                    setTenants(await api.listAllTenants());
+                  } catch (err) {
+                    showErr(err);
+                  }
+                }}
+              >
+                <div className="form-grid">
+                  <input placeholder="Slug (e.g. oakridge)" value={newTenantSlug} onChange={(e) => setNewTenantSlug(e.target.value)} required />
+                  <input placeholder="School Name" value={newTenantName} onChange={(e) => setNewTenantName(e.target.value)} required />
+                </div>
+                <button className="btn btn-primary" type="submit">Create Tenant</button>
+              </form>
+            </div>
+
+            <div className="card">
+              <h3 style={{ marginTop: 0 }}>All Platform Tenants</h3>
+              <table>
+                <thead>
+                  <tr><th>Slug</th><th>Name</th><th>Timezone</th><th>Currency</th><th>Status</th></tr>
+                </thead>
+                <tbody>
+                  {tenants.map((t) => (
+                    <tr key={t.id}>
+                      <td><strong>{t.slug}</strong></td>
+                      <td>{t.name}</td>
+                      <td>{t.timezone}</td>
+                      <td>{t.currency}</td>
+                      <td><span className="badge badge-green">{t.status}</span></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </main>

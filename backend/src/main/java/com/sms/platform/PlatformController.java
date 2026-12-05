@@ -29,6 +29,82 @@ public class PlatformController {
         return tenantLookupService.getTenantBySlug(slug);
     }
 
+    @GetMapping("/platform/tenants")
+    @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
+    public List<TenantLookupService.TenantSummary> listAllTenants() {
+        return jdbcTemplate.query(
+                "SELECT id, slug, name, timezone, currency, status FROM tenants ORDER BY created_at DESC",
+                (rs, rowNum) -> new TenantLookupService.TenantSummary(
+                        UUID.fromString(rs.getString("id")),
+                        rs.getString("slug"),
+                        rs.getString("name"),
+                        rs.getString("timezone"),
+                        rs.getString("currency"),
+                        rs.getString("status")
+                )
+        );
+    }
+
+    @PostMapping("/platform/tenants")
+    @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
+    @Transactional
+    public TenantLookupService.TenantSummary createTenant(@Valid @RequestBody CreateTenantRequest req) {
+        UUID tenantId = UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO tenants (id, slug, name, timezone, currency, status)
+                VALUES (?, ?, ?, ?, ?, 'ACTIVE')
+                """,
+                tenantId, req.slug(), req.name(), req.timezone(), req.currency()
+        );
+
+        try {
+            ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() -> {
+                jdbcTemplate.update(
+                        "INSERT INTO campuses (id, tenant_id, code, name, timezone) VALUES (?, ?, 'MAIN', ?, ?)",
+                        UUID.randomUUID(), tenantId, req.name() + " Main Campus", req.timezone()
+                );
+
+                List<String> schoolRoles = List.of(
+                        "SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "PARENT", "STUDENT", "LIBRARIAN"
+                );
+                for (String code : schoolRoles) {
+                    UUID roleId = UUID.randomUUID();
+                    String display = switch (code) {
+                        case "SCHOOL_ADMIN" -> "School Admin";
+                        case "PRINCIPAL" -> "Principal";
+                        case "TEACHER" -> "Teacher";
+                        case "ACCOUNTANT" -> "Accountant";
+                        case "PARENT" -> "Parent";
+                        case "STUDENT" -> "Student";
+                        case "LIBRARIAN" -> "Librarian";
+                        default -> code;
+                    };
+                    jdbcTemplate.update(
+                            "INSERT INTO roles (id, tenant_id, code, name) VALUES (?, ?, ?, ?)",
+                            roleId, tenantId, code, display
+                    );
+                    if ("SCHOOL_ADMIN".equals(code) || "PRINCIPAL".equals(code)) {
+                        jdbcTemplate.update(
+                                """
+                                INSERT INTO role_permissions (role_id, permission_code, tenant_id)
+                                SELECT ?, code, ? FROM permissions WHERE code <> 'PLATFORM_ADMIN'
+                                """,
+                                roleId, tenantId
+                        );
+                    }
+                }
+                return null;
+            });
+        } catch (Throwable t) {
+            throw new IllegalStateException("Failed to seed new tenant", t);
+        }
+
+        tenantLookupService.recordAudit("TENANT_CREATED", "tenant", tenantId.toString(),
+                "{\"slug\":\"" + req.slug() + "\"}");
+        return tenantLookupService.getTenantBySlug(req.slug());
+    }
+
     @GetMapping("/platform/campuses")
     @PreAuthorize("hasAuthority('TENANT_READ')")
     public List<CampusDto> listCampuses() {
@@ -100,6 +176,8 @@ public class PlatformController {
         );
     }
 
+    public record CreateTenantRequest(@NotBlank String slug, @NotBlank String name,
+                                      @NotBlank String timezone, @NotBlank String currency) {}
     public record CampusDto(UUID id, String code, String name, String address, String timezone, boolean isActive) {}
     public record FeatureFlagDto(String flagKey, boolean enabled) {}
     public record UpdateFlagRequest(boolean enabled) {}

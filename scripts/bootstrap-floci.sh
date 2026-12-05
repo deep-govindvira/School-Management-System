@@ -103,12 +103,16 @@ seed_cognito_user() {
     --username "${username}" --password "${password}" --permanent >/dev/null
 }
 
-# Seed demo users matching Flyway V5 seed UUIDs
-seed_cognito_user "principal@greenwood.edu" "Password123!" "principal@greenwood.edu" "11111111-1111-1111-1111-111111111111"
-seed_cognito_user "teacher@greenwood.edu"   "Password123!" "teacher@greenwood.edu"   "11111111-1111-1111-1111-111111111111"
-seed_cognito_user "bursar@greenwood.edu"    "Password123!" "bursar@greenwood.edu"    "11111111-1111-1111-1111-111111111111"
-seed_cognito_user "parent@greenwood.edu"    "Password123!" "parent@greenwood.edu"    "11111111-1111-1111-1111-111111111111"
-seed_cognito_user "principal@riverside.edu" "Password123!" "principal@riverside.edu" "22222222-2222-2222-2222-222222222222"
+# Seed demo users matching Flyway V5/V7 seed UUIDs (all 8 roles)
+seed_cognito_user "superadmin@educloud.local" "Password123!" "superadmin@educloud.local" "00000000-0000-0000-0000-000000000000"
+seed_cognito_user "admin@greenwood.edu"      "Password123!" "admin@greenwood.edu"      "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "principal@greenwood.edu"  "Password123!" "principal@greenwood.edu"  "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "teacher@greenwood.edu"    "Password123!" "teacher@greenwood.edu"    "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "accountant@greenwood.edu" "Password123!" "accountant@greenwood.edu" "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "parent@greenwood.edu"     "Password123!" "parent@greenwood.edu"     "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "student@greenwood.edu"    "Password123!" "student@greenwood.edu"    "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "librarian@greenwood.edu"  "Password123!" "librarian@greenwood.edu"  "11111111-1111-1111-1111-111111111111"
+seed_cognito_user "principal@riverside.edu"  "Password123!" "principal@riverside.edu"  "22222222-2222-2222-2222-222222222222"
 
 ENV_FILE="$(dirname "$0")/../.env"
 cat > "${ENV_FILE}" <<EOF

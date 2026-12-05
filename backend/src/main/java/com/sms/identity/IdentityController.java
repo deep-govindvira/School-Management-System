@@ -132,7 +132,26 @@ public class IdentityController {
     }
 
     private DashboardStats computeStats(TenantContext.ActorPrincipal actor, List<UUID> linkedStudentIds) {
-        if (actor.hasRole("PARENT") && !actor.hasRole("PRINCIPAL") && !actor.hasRole("TEACHER")) {
+        if (actor.hasRole("SUPER_ADMIN")) {
+            Integer tenantCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM tenants WHERE slug <> 'platform'", Integer.class);
+            return new DashboardStats(tenantCount != null ? tenantCount : 0, 0, 0L, 0);
+        }
+
+        if (actor.hasRole("STUDENT") && !actor.hasRole("PRINCIPAL") && !actor.hasRole("SCHOOL_ADMIN") && !actor.hasRole("TEACHER")) {
+            Long unpaidMinor = jdbcTemplate.queryForObject(
+                    """
+                    SELECT COALESCE(SUM(i.balance_minor), 0)
+                    FROM invoices i
+                    JOIN enrollments e ON e.id = i.enrollment_id
+                    JOIN students s ON s.id = e.student_id
+                    WHERE s.user_id = ? AND i.balance_minor > 0
+                    """,
+                    Long.class, actor.userId()
+            );
+            return new DashboardStats(1, 0, unpaidMinor != null ? unpaidMinor : 0L, 0);
+        }
+
+        if (actor.hasRole("PARENT") && !actor.hasRole("PRINCIPAL") && !actor.hasRole("SCHOOL_ADMIN") && !actor.hasRole("TEACHER")) {
             int childCount = linkedStudentIds.size();
             long unpaidMinor = jdbcTemplate.queryForObject(
                     """

@@ -7,10 +7,14 @@ interface LoginPageProps {
 }
 
 const DEMO_USERS = [
-  { label: 'Greenwood Principal', slug: 'greenwood', email: 'principal@greenwood.edu' },
-  { label: 'Greenwood Teacher', slug: 'greenwood', email: 'teacher@greenwood.edu' },
-  { label: 'Greenwood Bursar', slug: 'greenwood', email: 'bursar@greenwood.edu' },
-  { label: 'Greenwood Parent', slug: 'greenwood', email: 'parent@greenwood.edu' },
+  { label: 'Super Admin', slug: 'platform', email: 'superadmin@educloud.local' },
+  { label: 'School Admin', slug: 'greenwood', email: 'admin@greenwood.edu' },
+  { label: 'Principal', slug: 'greenwood', email: 'principal@greenwood.edu' },
+  { label: 'Teacher', slug: 'greenwood', email: 'teacher@greenwood.edu' },
+  { label: 'Accountant', slug: 'greenwood', email: 'accountant@greenwood.edu' },
+  { label: 'Parent', slug: 'greenwood', email: 'parent@greenwood.edu' },
+  { label: 'Student', slug: 'greenwood', email: 'student@greenwood.edu' },
+  { label: 'Librarian', slug: 'greenwood', email: 'librarian@greenwood.edu' },
   { label: 'Riverside Principal', slug: 'riverside', email: 'principal@riverside.edu' },
 ];
 
@@ -56,6 +60,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
             <select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
               <option value="greenwood">greenwood — Greenwood International Academy</option>
               <option value="riverside">riverside — Riverside Preparatory School</option>
+              <option value="platform">platform — EduCloud Platform Control Plane</option>
             </select>
           </label>
 

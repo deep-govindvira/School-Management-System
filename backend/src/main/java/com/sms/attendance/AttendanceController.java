@@ -87,8 +87,8 @@ public class AttendanceController {
         UUID tenantId = TenantContext.requireTenantId();
         var actor = TenantContext.currentActorOrNull();
 
-        // Teacher relationship ABAC check unless Principal/Academic Coord
-        if (actor != null && !actor.hasRole("PRINCIPAL")) {
+        // Teacher relationship ABAC check unless Principal or School Admin
+        if (actor != null && !actor.hasRole("PRINCIPAL") && !actor.hasRole("SCHOOL_ADMIN")) {
             Integer allowed = jdbcTemplate.queryForObject(
                     """
                     SELECT COUNT(*) FROM (

@@ -32,7 +32,8 @@ public class DirectoryController {
     public List<StudentRowDto> listStudents(@RequestParam(required = false) UUID sectionId) {
         var actor = TenantContext.currentActorOrNull();
         boolean parentOnly = actor != null && actor.hasRole("PARENT")
-                && !actor.hasRole("PRINCIPAL") && !actor.hasRole("TEACHER") && !actor.hasRole("BURSAR");
+                && !actor.hasRole("PRINCIPAL") && !actor.hasRole("SCHOOL_ADMIN")
+                && !actor.hasRole("TEACHER") && !actor.hasRole("ACCOUNTANT") && !actor.hasRole("LIBRARIAN");
 
         if (parentOnly) {
             return jdbcTemplate.query(

@@ -106,8 +106,23 @@ public class BillingController {
     @PreAuthorize("hasAuthority('BILLING_MANAGE') or hasAuthority('BILLING_PAY')")
     public List<InvoiceDto> listInvoices() {
         var actor = TenantContext.currentActorOrNull();
-        boolean parentOnly = actor != null && actor.hasRole("PARENT")
-                && !actor.hasRole("PRINCIPAL") && !actor.hasRole("BURSAR");
+        boolean isStaff = actor != null && (actor.hasRole("PRINCIPAL") || actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("ACCOUNTANT"));
+        boolean studentOnly = actor != null && actor.hasRole("STUDENT") && !isStaff;
+        boolean parentOnly = actor != null && actor.hasRole("PARENT") && !isStaff && !studentOnly;
+
+        if (studentOnly) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT i.id, i.invoice_no, i.enrollment_id, s.first_name || ' ' || s.last_name AS student_name,
+                           i.total_minor, i.paid_minor, i.balance_minor, i.currency, i.due_date, i.status
+                    FROM invoices i
+                    JOIN enrollments e ON e.id = i.enrollment_id
+                    JOIN students s ON s.id = e.student_id
+                    WHERE s.user_id = ?
+                    ORDER BY i.created_at DESC
+                    """,
+                    this::mapInvoice, actor.userId());
+        }
 
         String sql = parentOnly
                 ? """
