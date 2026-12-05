@@ -1,0 +1,24 @@
+spring:
+  cloud:
+    aws:
+      endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+      region:
+        static: ${AWS_REGION:us-east-1}
+      credentials:
+        access-key: ${AWS_ACCESS_KEY_ID:test}
+        secret-key: ${AWS_SECRET_ACCESS_KEY:test}
+      s3:
+        path-style-access-enabled: true
+        endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+      sqs:
+        endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+      sns:
+        endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+      ses:
+        endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+
+sms:
+  aws:
+    endpoint: ${AWS_ENDPOINT_URL:http://localhost:4566}
+    s3:
+      path-style-access: true

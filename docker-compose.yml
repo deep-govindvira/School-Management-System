@@ -1,0 +1,92 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: sms_db
+      POSTGRES_USER: sms_migrator
+      POSTGRES_PASSWORD: sms_local_password
+    volumes:
+      - sms_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sms_migrator -d sms_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    ports:
+      - "6379:6379"
+    command: ["valkey-server", "--appendonly", "yes"]
+    volumes:
+      - sms_valkey_data:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      SPRING_PROFILES_ACTIVE: local,api
+      DB_URL: jdbc:postgresql://postgres:5432/sms_db
+      DB_USER: sms_app
+      DB_PASSWORD: sms_app_password
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/sms_db
+      FLYWAY_USER: sms_migrator
+      FLYWAY_PASSWORD: sms_local_password
+      VALKEY_HOST: valkey
+      VALKEY_PORT: "6379"
+      AWS_ENDPOINT_URL: http://host.docker.internal:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID:-}
+      COGNITO_CLIENT_ID: ${COGNITO_CLIENT_ID:-}
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    depends_on:
+      postgres:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+      backend:
+        condition: service_started
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      SPRING_PROFILES_ACTIVE: local,worker
+      SERVER_PORT: "8081"
+      DB_URL: jdbc:postgresql://postgres:5432/sms_db
+      DB_USER: sms_app
+      DB_PASSWORD: sms_app_password
+      SPRING_FLYWAY_ENABLED: "false"
+      VALKEY_HOST: valkey
+      VALKEY_PORT: "6379"
+      AWS_ENDPOINT_URL: http://host.docker.internal:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      COGNITO_USER_POOL_ID: ${COGNITO_USER_POOL_ID:-}
+      COGNITO_CLIENT_ID: ${COGNITO_CLIENT_ID:-}
+
+volumes:
+  sms_pg_data:
+  sms_valkey_data:

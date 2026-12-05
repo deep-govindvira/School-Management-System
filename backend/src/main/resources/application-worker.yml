@@ -1,0 +1,12 @@
+spring:
+  main:
+    web-application-type: servlet
+  cloud:
+    aws:
+      sqs:
+        listener:
+          auto-startup: true
+
+sms:
+  worker:
+    enabled: true
