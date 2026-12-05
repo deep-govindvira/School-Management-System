@@ -15,7 +15,7 @@ const DEMO_USERS = [
   { label: 'Parent', slug: 'greenwood', email: 'parent@greenwood.edu' },
   { label: 'Student', slug: 'greenwood', email: 'student@greenwood.edu' },
   { label: 'Librarian', slug: 'greenwood', email: 'librarian@greenwood.edu' },
-  { label: 'Riverside Principal', slug: 'riverside', email: 'principal@riverside.edu' },
+  { label: 'Takshashila Principal', slug: 'riverside', email: 'principal@riverside.edu' },
 ];
 
 export function LoginPage({ onSuccess }: LoginPageProps) {
@@ -58,8 +58,8 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               School Tenant Slug
             </div>
             <select value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
-              <option value="greenwood">greenwood — Greenwood International Academy</option>
-              <option value="riverside">riverside — Riverside Preparatory School</option>
+              <option value="greenwood">greenwood — Nalanda Vidya Mandir</option>
+              <option value="riverside">riverside — Takshashila Public School</option>
               <option value="platform">platform — EduCloud Platform Control Plane</option>
             </select>
           </label>

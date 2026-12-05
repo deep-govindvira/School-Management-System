@@ -67,7 +67,7 @@ export function PlatformPanel({ onNotify }: PanelCallbacks) {
           }}
         >
           <div className="form-grid">
-            <input placeholder="Slug (e.g. oakridge)" value={slug} onChange={(e) => setSlug(e.target.value)} required />
+            <input placeholder="Slug (e.g. vidyamandir)" value={slug} onChange={(e) => setSlug(e.target.value)} required />
             <input placeholder="School Name" value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
           <button className="btn btn-primary" type="submit">Create School</button>
