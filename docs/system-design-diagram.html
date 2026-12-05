@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>School Management System — System Design Diagram</title>
+  <style>
+    :root {
+      --bg: #f4f6fb;
+      --card: #ffffff;
+      --border: #dbe2ee;
+      --fg: #0f172a;
+      --muted: #64748b;
+      --primary: #1d4ed8;
+      --primary-fg: #ffffff;
+      --success: #15803d;
+      --warning: #b45309;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --card: #111827;
+        --border: #243045;
+        --fg: #f8fafc;
+        --muted: #94a3b8;
+        --primary: #3b82f6;
+        --primary-fg: #ffffff;
+        --success: #22c55e;
+        --warning: #f59e0b;
+      }
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .wrap { max-width: 1280px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+    .header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    h1 { margin: 0; font-size: 18px; }
+    .sub { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; }
+    .btn-group { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; padding: 3px; background: var(--bg); gap: 2px; }
+    .btn {
+      border: none; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+      padding: 6px 10px; border-radius: 6px; cursor: pointer;
+    }
+    .btn.active { background: var(--primary); color: var(--primary-fg); }
+    .grid { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
+    @media (max-width: 980px) { .grid { grid-template-columns: 1fr; } }
+    .svg-wrap { overflow-x: auto; }
+    svg { width: 100%; min-width: 880px; height: auto; display: block; }
+    .node-box { cursor: pointer; }
+    .node-box:hover { filter: brightness(1.06); }
+    .flow-dash { stroke-dasharray: 6 5; animation: dashMove 18s linear infinite; }
+    @keyframes dashMove { to { stroke-dashoffset: -220; } }
+    .ins-box { background: var(--bg); border: 1px solid var(--border); border-radius: 8px; padding: 10px; font-size: 12px; margin-top: 10px; }
+    .ins-label { font-weight: 700; margin-bottom: 4px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); word-break: break-word; }
+    .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--primary); color: var(--primary-fg); font-weight: 600; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel header">
+      <div>
+        <h1>Multi-Tenant School Management System — System Design</h1>
+        <p class="sub">React 19 + TypeScript · Java 25 + Spring Boot 4 · PostgreSQL 17 RLS · Valkey 8 · AWS / Floci</p>
+      </div>
+      <div class="controls">
+        <div class="btn-group">
+          <button id="btn-prod" class="btn" onclick="setEnv('prod')">AWS Production</button>
+          <button id="btn-local" class="btn" onclick="setEnv('local')">Local Dev (Floci :4566)</button>
+        </div>
+        <div class="btn-group">
+          <button id="flow-all" class="btn" onclick="setFlow('all')">All Flows</button>
+          <button id="flow-auth" class="btn" onclick="setFlow('auth')">Auth &amp; RLS</button>
+          <button id="flow-async" class="btn" onclick="setFlow('async')">Async &amp; PDFs</button>
+          <button id="flow-files" class="btn" onclick="setFlow('files')">S3 Presigned</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="panel svg-wrap">
+        <svg id="arch-svg" viewBox="0 0 1080 690">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--muted)" />
+            </marker>
+            <marker id="arrow-primary" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--primary)" />
+            </marker>
+            <marker id="arrow-success" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--success)" />
+            </marker>
+            <marker id="arrow-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="var(--warning)" />
+            </marker>
+          </defs>
+
+          <rect x="16" y="16" width="1048" height="122" rx="12" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="32" y="38" font-size="12" font-weight="700" fill="var(--muted)" id="zone-edge-label">CLIENT &amp; AWS EDGE LAYER</text>
+
+          <rect x="16" y="156" width="675" height="236" rx="12" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="32" y="178" font-size="12" font-weight="700" fill="var(--muted)" id="zone-compute-label">APPLICATION COMPUTE (ECS FARGATE / MODULAR MONOLITH + WORKER)</text>
+
+          <rect x="708" y="156" width="356" height="236" rx="12" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="724" y="178" font-size="12" font-weight="700" fill="var(--muted)" id="zone-sec-label">IDENTITY, SECRETS &amp; KMS</text>
+
+          <rect x="16" y="410" width="525" height="262" rx="12" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="32" y="432" font-size="12" font-weight="700" fill="var(--muted)">DATA, CACHE &amp; OBJECT STORAGE</text>
+
+          <rect x="558" y="410" width="506" height="262" rx="12" fill="var(--bg)" stroke="var(--border)" stroke-width="1.2" />
+          <text x="574" y="432" font-size="12" font-weight="700" fill="var(--muted)" id="zone-async-label">MESSAGING, SCHEDULING &amp; NOTIFICATIONS</text>
+
+          <g data-flow="auth all">
+            <path d="M 226 88 L 282 88" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow-primary)" />
+            <path d="M 520 124 L 520 198 L 320 198 L 320 212" fill="none" stroke="var(--primary)" stroke-width="2" marker-end="url(#arrow-primary)" />
+            <path d="M 130 124 L 130 146 L 885 146 L 885 196" fill="none" stroke="var(--primary)" stroke-width="1.8" class="flow-dash" marker-end="url(#arrow-primary)" />
+            <text x="545" y="142" font-size="12" fill="var(--primary)">OIDC / JWT</text>
+            <path d="M 412 246 L 728 246" fill="none" stroke="var(--primary)" stroke-width="1.8" marker-end="url(#arrow-primary)" />
+            <text x="540" y="240" font-size="12" fill="var(--muted)">JWKS Verify + Auth</text>
+            <path d="M 412 292 L 660 292 L 660 330 L 728 330" fill="none" stroke="var(--muted)" stroke-width="1.5" marker-end="url(#arrow)" />
+            <path d="M 165 368 L 165 456" fill="none" stroke="var(--primary)" stroke-width="2.2" marker-end="url(#arrow-primary)" />
+            <text x="174" y="446" font-size="12" fill="var(--primary)">SET app.current_tenant_id</text>
+            <path d="M 355 368 L 355 456" fill="none" stroke="var(--muted)" stroke-width="1.8" marker-end="url(#arrow)" />
+          </g>
+
+          <g data-flow="files all">
+            <path d="M 56 124 L 56 598 L 306 598" fill="none" stroke="var(--success)" stroke-width="2" class="flow-dash" marker-end="url(#arrow-success)" />
+            <text x="64" y="590" font-size="12" fill="var(--success)">Presigned PUT/GET (Direct Browser ↔ S3)</text>
+            <path d="M 270 368 L 270 538 L 310 558" fill="none" stroke="var(--success)" stroke-width="1.8" marker-end="url(#arrow-success)" />
+          </g>
+
+          <g data-flow="async all">
+            <path d="M 412 332 L 502 332 L 502 478 L 578 478" fill="none" stroke="var(--warning)" stroke-width="2" marker-end="url(#arrow-warn)" />
+            <text x="424" y="326" font-size="12" fill="var(--warning)">Publish Events / Jobs</text>
+            <path d="M 790 486 L 836 486" fill="none" stroke="var(--warning)" stroke-width="2" marker-end="url(#arrow-warn)" />
+            <path d="M 940 452 L 940 402 L 555 402 L 555 368" fill="none" stroke="var(--warning)" stroke-width="2" marker-end="url(#arrow-warn)" />
+            <path d="M 495 368 L 495 446 L 235 446 L 235 456" fill="none" stroke="var(--muted)" stroke-width="1.6" marker-end="url(#arrow)" />
+            <path d="M 530 368 L 530 572 L 510 572" fill="none" stroke="var(--success)" stroke-width="1.8" marker-end="url(#arrow-success)" />
+            <path d="M 615 368 L 615 588 L 836 588" fill="none" stroke="var(--warning)" stroke-width="1.8" marker-end="url(#arrow-warn)" />
+          </g>
+
+          <g class="node-box" onclick="selectNode('react')">
+            <rect x="34" y="54" width="192" height="70" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8" />
+            <text x="50" y="80" font-size="13" font-weight="700" fill="var(--fg)">React 19 + TS SPA</text>
+            <text x="50" y="100" font-size="12" fill="var(--muted)" id="sub-react">CloudFront + S3 Static</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('edge')">
+            <rect x="284" y="54" width="380" height="70" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="302" y="80" font-size="13" font-weight="700" fill="var(--fg)" id="title-edge">Route 53 → WAF v2 → CloudFront + S3</text>
+            <text x="302" y="100" font-size="12" fill="var(--muted)" id="sub-edge">TLS 1.3 CDN, Custom Domains, OWASP Filtering</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('webhook')">
+            <rect x="706" y="54" width="336" height="70" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="724" y="80" font-size="13" font-weight="700" fill="var(--fg)">Payment Gateways &amp; Webhooks</text>
+            <text x="724" y="100" font-size="12" fill="var(--muted)">Stripe / Razorpay · HMAC-SHA256 Verified</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('api')">
+            <rect x="34" y="206" width="378" height="162" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="2" />
+            <text x="52" y="232" font-size="14" font-weight="700" fill="var(--fg)">Spring Boot 4 API (Java 25 · :8080)</text>
+            <text x="52" y="252" font-size="12" fill="var(--muted)">Virtual Threads · ScopedValue TenantContext · RBAC/ABAC</text>
+            <rect x="52" y="268" width="106" height="36" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="64" y="290" font-size="12" fill="var(--fg)">Platform &amp; ID</text>
+            <rect x="168" y="268" width="110" height="36" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="180" y="290" font-size="12" fill="var(--fg)">Academic/Dir</text>
+            <rect x="288" y="268" width="108" height="36" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="302" y="290" font-size="12" fill="var(--fg)">Attendance</text>
+            <rect x="52" y="314" width="106" height="36" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="66" y="336" font-size="12" fill="var(--fg)">Gradebook</text>
+            <rect x="168" y="314" width="110" height="36" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="180" y="336" font-size="12" fill="var(--fg)">Billing/Ledger</text>
+            <rect x="288" y="314" width="108" height="36" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="304" y="336" font-size="12" fill="var(--fg)">Docs/Comms</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('worker')">
+            <rect x="444" y="206" width="228" height="162" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="1.8" />
+            <text x="462" y="232" font-size="14" font-weight="700" fill="var(--fg)">Async Worker (:8081)</text>
+            <text x="462" y="252" font-size="12" fill="var(--muted)">Spring profile: worker</text>
+            <rect x="462" y="268" width="192" height="38" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="474" y="291" font-size="12" fill="var(--fg)">PDFBox Report Card Gen</text>
+            <rect x="462" y="314" width="192" height="38" rx="6" fill="var(--bg)" stroke="var(--border)" />
+            <text x="474" y="337" font-size="12" fill="var(--fg)">Notification &amp; SES Sender</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('cognito')">
+            <rect x="728" y="198" width="314" height="86" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.6" />
+            <text x="746" y="224" font-size="13" font-weight="700" fill="var(--fg)" id="title-cognito">Amazon Cognito (cognito-idp)</text>
+            <text x="746" y="244" font-size="12" fill="var(--muted)">Pool: sms-local-pool · custom:tenant_id</text>
+            <text x="746" y="264" font-size="12" fill="var(--muted)">JWKS RS256 · MFA / Enterprise SSO</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('secrets')">
+            <rect x="728" y="298" width="314" height="76" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="746" y="324" font-size="13" font-weight="700" fill="var(--fg)" id="title-secrets">Secrets Manager · KMS · SSM</text>
+            <text x="746" y="344" font-size="12" fill="var(--muted)">Webhook HMAC · CMK Encryption · Flags</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('postgres')">
+            <rect x="34" y="458" width="234" height="90" rx="10" fill="var(--card)" stroke="var(--primary)" stroke-width="1.8" />
+            <text x="50" y="484" font-size="13" font-weight="700" fill="var(--fg)" id="title-pg">PostgreSQL 17 (RDS Multi-AZ)</text>
+            <text x="50" y="504" font-size="12" fill="var(--muted)">FORCE ROW LEVEL SECURITY</text>
+            <text x="50" y="524" font-size="12" fill="var(--muted)">sms_app (NOBYPASSRLS) · Flyway V1–V5</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('valkey')">
+            <rect x="288" y="458" width="228" height="90" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="304" y="484" font-size="13" font-weight="700" fill="var(--fg)" id="title-valkey">Valkey 8 (ElastiCache)</text>
+            <text x="304" y="504" font-size="12" fill="var(--muted)">Tenant Slug &amp; Config Cache</text>
+            <text x="304" y="524" font-size="12" fill="var(--muted)">Rate Limiting · Distributed Locks</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('s3')">
+            <rect x="308" y="564" width="208" height="90" rx="10" fill="var(--card)" stroke="var(--success)" stroke-width="1.8" />
+            <text x="324" y="590" font-size="13" font-weight="700" fill="var(--fg)" id="title-s3">Amazon S3 Buckets</text>
+            <text x="324" y="610" font-size="12" fill="var(--muted)">sms-documents-local</text>
+            <text x="324" y="630" font-size="12" fill="var(--muted)">sms-report-cards-local (KMS)</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('sns')">
+            <rect x="578" y="454" width="212" height="90" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="594" y="480" font-size="13" font-weight="700" fill="var(--fg)" id="title-sns">SNS &amp; EventBridge</text>
+            <text x="594" y="500" font-size="12" fill="var(--muted)">Topic: sms-domain-events</text>
+            <text x="594" y="520" font-size="12" fill="var(--muted)">Bus: sms-events + Scheduler</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('sqs')">
+            <rect x="836" y="454" width="208" height="90" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="852" y="480" font-size="13" font-weight="700" fill="var(--fg)" id="title-sqs">Amazon SQS + DLQs</text>
+            <text x="852" y="500" font-size="12" fill="var(--muted)">sms-notifications-queue</text>
+            <text x="852" y="520" font-size="12" fill="var(--muted)">sms-report-cards-queue</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('obs')">
+            <rect x="578" y="564" width="212" height="90" rx="10" fill="var(--card)" stroke="var(--border)" stroke-width="1.5" />
+            <text x="594" y="590" font-size="13" font-weight="700" fill="var(--fg)">CloudWatch &amp; CloudTrail</text>
+            <text x="594" y="610" font-size="12" fill="var(--muted)">MDC Trace / Tenant Logs</text>
+            <text x="594" y="630" font-size="12" fill="var(--muted)">Actuator Metrics &amp; Alarms</text>
+          </g>
+
+          <g class="node-box" onclick="selectNode('ses')">
+            <rect x="836" y="564" width="208" height="90" rx="10" fill="var(--card)" stroke="var(--warning)" stroke-width="1.6" />
+            <text x="852" y="590" font-size="13" font-weight="700" fill="var(--fg)" id="title-ses">Amazon SES + SMS</text>
+            <text x="852" y="610" font-size="12" fill="var(--muted)">noreply@school-saas.local</text>
+            <text x="852" y="630" font-size="12" fill="var(--muted)">Absence, Receipt &amp; Notice Mail</text>
+          </g>
+        </svg>
+      </div>
+
+      <div class="panel">
+        <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--border);padding-bottom:8px;">
+          <span style="font-size:12px;font-weight:700;color:var(--muted);">COMPONENT INSPECTOR</span>
+          <span id="env-badge" class="badge">AWS Prod</span>
+        </div>
+        <h2 id="ins-title" style="font-size:15px;margin:12px 0 4px;">Spring Boot 4 Modular Monolith API</h2>
+        <p id="ins-role" style="font-size:12px;color:var(--muted);margin:0;">Click any node to inspect endpoints, isolation, and code mapping.</p>
+
+        <div class="ins-box">
+          <div class="ins-label">AWS / Local Endpoint</div>
+          <div id="ins-endpoint" class="mono">—</div>
+        </div>
+        <div class="ins-box">
+          <div class="ins-label">Tenant Isolation Control</div>
+          <div id="ins-isolation" style="color:var(--muted);">—</div>
+        </div>
+        <div class="ins-box">
+          <div class="ins-label">Codebase / Config</div>
+          <div id="ins-code" class="mono">—</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const NODES = {
+      react: { title: 'React 19 + TypeScript SPA', role: 'Role-scoped portal for school users.', prod: 'CloudFront + S3 static hosting (TLS 1.3)', local: 'Vite dev server http://localhost:5173 (proxies /api → :8080)', isolation: 'Sends Bearer JWT + X-Tenant-Slug header.', code: 'frontend/src/App.tsx, LoginPage.tsx, api/client.ts' },
+      edge: { title: 'Edge, DNS & CDN Layer', role: 'Routes wildcard/custom domains, filters OWASP/rate attacks.', prod: 'Route 53 + AWS WAF v2 + CloudFront + ACM + ALB', local: 'Vite /api proxy → localhost:8080', isolation: 'Subdomain / custom domain maps to tenant slug.', code: 'frontend/vite.config.ts' },
+      webhook: { title: 'Payment Gateways & Webhooks', role: 'Receives async payment confirmations.', prod: 'HTTPS POST /api/v1/webhooks/payments/{provider}', local: 'POST http://localhost:8080/api/v1/webhooks/payments/stripe', isolation: 'HMAC-SHA256 verification + idempotency_key dedupe + ScopedValue tenant binding.', code: 'backend/.../billing/BillingController.java' },
+      api: { title: 'Spring Boot 4 Modular Monolith API', role: 'Stateless REST API with Java 25 Virtual Threads.', prod: 'ECS Fargate (ARM64, Multi-AZ behind ALB)', local: 'Docker container :8080 (profiles: local,api)', isolation: 'TenantContextFilter validates JWT custom:tenant_id vs X-Tenant-Slug and binds ScopedValue.', code: 'SecurityConfig.java, TenantContext.java, *Controller.java' },
+      worker: { title: 'Spring Boot Async Worker', role: 'Renders PDFBox report cards and sends SES emails via SQS.', prod: 'ECS Fargate Spot (:8081)', local: 'Docker container :8081 (profiles: local,worker)', isolation: 'SQS messages carry tenantId; worker binds ScopedValue before DB/S3/SES.', code: 'backend/.../worker/WorkerListeners.java' },
+      cognito: { title: 'Amazon Cognito User Pools', role: 'Managed OIDC/JWT identity provider.', prod: 'Cognito User Pool (OIDC + MFA + SAML SSO)', local: 'Floci cognito-idp on http://localhost:4566 (sms-local-pool)', isolation: 'Embeds custom:tenant_id claim; verified against JWKS.', code: 'IdentityController.java, scripts/bootstrap-floci.sh' },
+      secrets: { title: 'Secrets Manager, KMS & SSM', role: 'Webhook secrets, CMK encryption keys, feature flags.', prod: 'AWS Secrets Manager + KMS CMK + SSM Parameter Store', local: 'Floci :4566 (sms/local/app-secrets, alias/sms-local-cmk)', isolation: 'Task IAM role scoped to app secrets and KMS key alias.', code: 'AwsConfig.java, BillingController.java' },
+      postgres: { title: 'PostgreSQL 17 (Pool-First RLS)', role: 'Primary relational store for all modules.', prod: 'Amazon RDS PostgreSQL Multi-AZ + Read Replica', local: 'Companion postgres:17-alpine container on localhost:5432', isolation: 'FORCE ROW LEVEL SECURITY + sms_app (NOBYPASSRLS) reading app.current_tenant_id.', code: 'TenantAwareDataSourcePostProcessor.java, db/migration/V1–V5' },
+      valkey: { title: 'Valkey 8 Cache & Rate Limiter', role: 'Caches tenant slug lookups, feature flags, rate limits.', prod: 'Amazon ElastiCache for Valkey (Multi-AZ)', local: 'Companion valkey:8-alpine container on localhost:6379', isolation: 'Keys namespaced with platform:tenant-slug:* or t:{tenantId}:*.', code: 'TenantLookupService.java' },
+      s3: { title: 'Amazon S3 Object Storage', role: 'Stores student documents and PDF report cards.', prod: 'Private S3 Buckets + KMS SSE + Lifecycle Glacier rules', local: 'Floci S3 on http://localhost:4566 (path-style enabled)', isolation: 'Strict prefix tenants/{tenantId}/... enforced on presigned URLs.', code: 'DocumentController.java, GradebookController.java, WorkerListeners.java' },
+      sns: { title: 'Amazon SNS & EventBridge', role: 'Publishes domain events and cron schedules.', prod: 'SNS Topic + EventBridge Bus + Scheduler', local: 'Floci SNS/Events on http://localhost:4566 (sms-domain-events)', isolation: 'Envelope includes tenantId for worker context restoration.', code: 'AttendanceController.java, CommsController.java, BillingController.java' },
+      sqs: { title: 'Amazon SQS + Dead-Letter Queues', role: 'Buffers notifications and PDF jobs with 3-retry DLQs.', prod: 'Standard SQS + Redrive DLQs', local: 'Floci SQS on http://localhost:4566', isolation: 'Tenant ID validated per message; DLQs isolate poison payloads.', code: 'WorkerListeners.java, GradebookController.java' },
+      obs: { title: 'CloudWatch & CloudTrail', role: 'Structured MDC logs, health metrics, API audits.', prod: 'CloudWatch Logs/Metrics/Alarms + X-Ray + CloudTrail', local: 'Floci :4566 + Spring Actuator /actuator/health', isolation: 'Every log line tags tenantId and userId via SLF4J MDC.', code: 'SecurityConfig.java, application.yml' },
+      ses: { title: 'Amazon SES & SMS Adapter', role: 'Delivers attendance alerts, receipts, and announcements.', prod: 'Amazon SES (DKIM/SPF) + SMS/WhatsApp Gateway', local: 'Floci SES on http://localhost:4566 (noreply@school-saas.local)', isolation: 'Delivery status persisted in tenant-scoped notification_deliveries.', code: 'WorkerListeners.java, CommsController.java' }
+    };
+
+    let currentEnv = 'prod';
+    let currentNode = 'api';
+
+    function setEnv(env) {
+      currentEnv = env;
+      const isLocal = env === 'local';
+      document.getElementById('btn-prod').className = 'btn' + (!isLocal ? ' active' : '');
+      document.getElementById('btn-local').className = 'btn' + (isLocal ? ' active' : '');
+      document.getElementById('env-badge').textContent = isLocal ? 'Floci :4566' : 'AWS Prod';
+      document.getElementById('zone-edge-label').textContent = isLocal ? 'CLIENT & LOCAL DEV PROXY' : 'CLIENT & AWS EDGE LAYER';
+      document.getElementById('zone-compute-label').textContent = isLocal ? 'LOCAL DOCKER COMPOSE COMPUTE (JAVA 25 + SPRING BOOT 4)' : 'APPLICATION COMPUTE (ECS FARGATE / MODULAR MONOLITH + WORKER)';
+      document.getElementById('zone-sec-label').textContent = isLocal ? 'FLOCI EMULATED IDENTITY, SECRETS & KMS (:4566)' : 'IDENTITY, SECRETS & KMS';
+      document.getElementById('zone-async-label').textContent = isLocal ? 'FLOCI EMULATED MESSAGING & EMAIL (:4566)' : 'MESSAGING, SCHEDULING & NOTIFICATIONS';
+      document.getElementById('sub-react').textContent = isLocal ? 'Vite Dev Server :5173' : 'CloudFront + S3 Static';
+      document.getElementById('title-edge').textContent = isLocal ? 'Vite /api Proxy → localhost:8080' : 'Route 53 → WAF v2 → CloudFront + S3';
+      document.getElementById('sub-edge').textContent = isLocal ? 'Localhost routing (Edge WAF/CDN bypassed in dev)' : 'TLS 1.3 CDN, Custom Domains, OWASP Filtering';
+      document.getElementById('title-cognito').textContent = isLocal ? 'Floci Cognito (localhost:4566)' : 'Amazon Cognito (cognito-idp)';
+      document.getElementById('title-secrets').textContent = isLocal ? 'Floci Secrets · KMS · SSM (:4566)' : 'Secrets Manager · KMS · SSM';
+      document.getElementById('title-pg').textContent = isLocal ? 'PostgreSQL 17 (Compose :5432)' : 'PostgreSQL 17 (RDS Multi-AZ)';
+      document.getElementById('title-valkey').textContent = isLocal ? 'Valkey 8 (Compose :6379)' : 'Valkey 8 (ElastiCache)';
+      document.getElementById('title-s3').textContent = isLocal ? 'Floci S3 Buckets (:4566)' : 'Amazon S3 Buckets';
+      document.getElementById('title-sns').textContent = isLocal ? 'Floci SNS & Events (:4566)' : 'SNS & EventBridge';
+      document.getElementById('title-sqs').textContent = isLocal ? 'Floci SQS + DLQs (:4566)' : 'Amazon SQS + DLQs';
+      document.getElementById('title-ses').textContent = isLocal ? 'Floci SES Mailbox (:4566)' : 'Amazon SES + SMS';
+      selectNode(currentNode);
+    }
+
+    function setFlow(flow) {
+      ['all', 'auth', 'async', 'files'].forEach((f) => {
+        document.getElementById('flow-' + f).className = 'btn' + (f === flow ? ' active' : '');
+      });
+      document.querySelectorAll('#arch-svg g[data-flow]').forEach((el) => {
+        el.style.opacity = el.getAttribute('data-flow').split(' ').includes(flow) ? '1' : '0.15';
+      });
+    }
+
+    function selectNode(id) {
+      currentNode = id;
+      const n = NODES[id];
+      if (!n) return;
+      document.getElementById('ins-title').textContent = n.title;
+      document.getElementById('ins-role').textContent = n.role;
+      document.getElementById('ins-endpoint').textContent = currentEnv === 'local' ? n.local : n.prod;
+      document.getElementById('ins-isolation').textContent = n.isolation;
+      document.getElementById('ins-code').textContent = n.code;
+    }
+
+    setEnv('prod');
+    setFlow('all');
+    selectNode('api');
+  </script>
+</body>
+</html>
