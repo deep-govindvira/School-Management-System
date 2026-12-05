@@ -61,6 +61,14 @@ public class TenantLookupService {
         return toSummary(tenant);
     }
 
+    public void evictTenantSlugCache(String slug) {
+        try {
+            redisTemplate.delete("platform:tenant-slug:" + slug);
+        } catch (Exception ex) {
+            log.debug("Valkey cache evict skipped for {}: {}", slug, ex.getMessage());
+        }
+    }
+
     public static TenantSummary toSummary(Tenant t) {
         return new TenantSummary(t.getId(), t.getSlug(), t.getName(), t.getStatus());
     }

@@ -15,6 +15,11 @@ export const platformService = {
       body: JSON.stringify(payload),
     }),
 
+  deleteSchool: (tenantId: string) =>
+    httpRequest<void>(`/api/v1/platform/schools/${tenantId}`, {
+      method: 'DELETE',
+    }),
+
   addSchoolAdmin: (tenantId: string, payload: AddSchoolAdminPayload) =>
     httpRequest<SchoolAdminSummary>(`/api/v1/platform/schools/${tenantId}/admins`, {
       method: 'POST',
@@ -24,5 +29,11 @@ export const platformService = {
   removeSchoolAdmin: (tenantId: string, userId: string) =>
     httpRequest<void>(`/api/v1/platform/schools/${tenantId}/admins/${userId}`, {
       method: 'DELETE',
+    }),
+
+  updateSchoolAdminStatus: (tenantId: string, userId: string, status: 'ACTIVE' | 'SUSPENDED') =>
+    httpRequest<SchoolAdminSummary>(`/api/v1/platform/schools/${tenantId}/admins/${userId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
     }),
 };

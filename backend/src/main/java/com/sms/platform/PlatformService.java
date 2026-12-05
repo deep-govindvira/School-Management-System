@@ -152,6 +152,39 @@ public class PlatformService {
         }
     }
 
+    public void deleteSchool(UUID tenantId) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
+        if ("platform".equals(tenant.getSlug())) {
+            throw new IllegalArgumentException("Cannot delete platform control plane");
+        }
+
+        List<String> emailsToDelete;
+        try {
+            emailsToDelete = ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+                    transactionTemplate.execute(status -> {
+                        List<String> emails = userRepository.findAllByOrderByFullNameAsc().stream()
+                                .map(User::getEmail)
+                                .toList();
+                        tenantRepository.delete(tenant);
+                        tenantRepository.flush();
+                        log.info("Deleted school slug={} id={} ({} users removed)",
+                                tenant.getSlug(), tenantId, emails.size());
+                        return emails;
+                    })
+            );
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Throwable t) {
+            throw new IllegalStateException("Failed to delete school", t);
+        }
+
+        tenantLookupService.evictTenantSlugCache(tenant.getSlug());
+        if (emailsToDelete != null) {
+            emailsToDelete.forEach(this::deleteCognitoUserQuietly);
+        }
+    }
+
     public PlatformController.SchoolAdminSummary addSchoolAdmin(UUID tenantId, PlatformController.AddSchoolAdminRequest req) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
@@ -264,6 +297,53 @@ public class PlatformService {
 
         if (cognitoEmailToDelete != null) {
             deleteCognitoUserQuietly(cognitoEmailToDelete);
+        }
+    }
+
+    public PlatformController.SchoolAdminSummary updateSchoolAdminStatus(UUID tenantId, UUID userId, String rawStatus) {
+        String nextStatus = rawStatus.trim().toUpperCase();
+        if (!"ACTIVE".equals(nextStatus) && !"SUSPENDED".equals(nextStatus)) {
+            throw new IllegalArgumentException("Status must be ACTIVE or SUSPENDED");
+        }
+
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
+        if ("platform".equals(tenant.getSlug())) {
+            throw new IllegalArgumentException("Cannot update users in platform control plane");
+        }
+
+        try {
+            return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+                    transactionTemplate.execute(status -> {
+                        List<User> admins = userRoleAssignmentRepository.findUsersByRoleCode("SCHOOL_ADMIN");
+                        User target = admins.stream()
+                                .filter(u -> u.getId().equals(userId))
+                                .findFirst()
+                                .orElseThrow(() -> new DomainNotFoundException("School Admin not found in this school"));
+
+                        if ("SUSPENDED".equals(nextStatus) && "ACTIVE".equals(target.getStatus())) {
+                            long activeCount = admins.stream()
+                                    .filter(u -> "ACTIVE".equals(u.getStatus()))
+                                    .count();
+                            if (activeCount <= 1) {
+                                throw new DomainConflictException(
+                                        "Cannot suspend the last active School Admin. Every school must have at least one active School Admin.");
+                            }
+                        }
+
+                        target.setStatus(nextStatus);
+                        userRepository.saveAndFlush(target);
+                        log.info("Updated SCHOOL_ADMIN status={} for user={} in school={}",
+                                nextStatus, target.getEmail(), tenant.getSlug());
+                        return new PlatformController.SchoolAdminSummary(
+                                target.getId(), target.getEmail(), target.getFullName(), target.getStatus()
+                        );
+                    })
+            );
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Throwable t) {
+            throw new IllegalStateException("Failed to update school admin status", t);
         }
     }
 

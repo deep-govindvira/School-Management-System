@@ -9,13 +9,22 @@ import { usePlatform } from '../hooks/usePlatform';
 
 type PlatformTab = 'schools' | 'register' | 'add_admin';
 
-interface PendingAdminRemoval {
-  schoolId: string;
-  schoolName: string;
-  userId: string;
-  fullName: string;
-  email: string;
-}
+type PendingAction =
+  | {
+      action: 'remove' | 'suspend';
+      schoolId: string;
+      schoolName: string;
+      userId: string;
+      fullName: string;
+      email: string;
+    }
+  | {
+      action: 'delete_school';
+      schoolId: string;
+      schoolName: string;
+      schoolSlug: string;
+      adminCount: number;
+    };
 
 export function PlatformPage() {
   const { notifyError } = useWorkspace();
@@ -25,8 +34,10 @@ export function PlatformPage() {
     setSelectedSchoolId,
     loading,
     registerSchool,
+    deleteSchool,
     addSchoolAdmin,
     removeSchoolAdmin,
+    setSchoolAdminStatus,
   } = usePlatform();
 
   const [tab, setTab] = useState<PlatformTab>('schools');
@@ -43,20 +54,26 @@ export function PlatformPage() {
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPass, setAdminPass] = useState('Password123!');
 
-  // Confirmation modal state before removing a School Admin
-  const [pendingRemoval, setPendingRemoval] = useState<PendingAdminRemoval | null>(null);
-  const [removing, setRemoving] = useState(false);
+  // Confirmation modal state before deleting a school or suspending/removing a School Admin
+  const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
+  const [submittingAction, setSubmittingAction] = useState(false);
 
-  async function handleConfirmRemoval() {
-    if (!pendingRemoval) return;
-    setRemoving(true);
+  async function handleConfirmAction() {
+    if (!pendingAction) return;
+    setSubmittingAction(true);
     try {
-      await removeSchoolAdmin(pendingRemoval.schoolId, pendingRemoval.userId, pendingRemoval.email);
-      setPendingRemoval(null);
+      if (pendingAction.action === 'delete_school') {
+        await deleteSchool(pendingAction.schoolId, pendingAction.schoolName);
+      } else if (pendingAction.action === 'remove') {
+        await removeSchoolAdmin(pendingAction.schoolId, pendingAction.userId, pendingAction.email);
+      } else {
+        await setSchoolAdminStatus(pendingAction.schoolId, pendingAction.userId, pendingAction.email, 'SUSPENDED');
+      }
+      setPendingAction(null);
     } catch (err) {
       notifyError(err);
     } finally {
-      setRemoving(false);
+      setSubmittingAction(false);
     }
   }
 
@@ -178,53 +195,120 @@ export function PlatformPage() {
                               {school.schoolAdmins.length} Admin{school.schoolAdmins.length === 1 ? '' : 's'}
                             </Badge>
                           </div>
-                          {school.schoolAdmins.map((admin) => {
-                            const isLastAdmin = school.schoolAdmins.length <= 1;
-                            return (
-                              <div key={admin.userId} className="d-flex align-items-center justify-content-between gap-2">
-                                <small className="text-body-secondary">
-                                  <i className="bi bi-person-fill me-1" />
-                                  <strong>{admin.fullName}</strong> &middot; {admin.email}
-                                </small>
-                                <button
-                                  type="button"
-                                  className="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1"
-                                  disabled={isLastAdmin}
-                                  title={
-                                    isLastAdmin
-                                      ? 'Every school must have at least one School Admin'
-                                      : `Remove ${admin.fullName}`
-                                  }
-                                  onClick={() =>
-                                    setPendingRemoval({
-                                      schoolId: school.id,
-                                      schoolName: school.name,
-                                      userId: admin.userId,
-                                      fullName: admin.fullName,
-                                      email: admin.email,
-                                    })
-                                  }
-                                >
-                                  <i className="bi bi-trash3" />
-                                  <span>Remove</span>
-                                </button>
-                              </div>
-                            );
-                          })}
+                          {(() => {
+                            const activeAdminCount = school.schoolAdmins.filter((a) => a.status === 'ACTIVE').length;
+                            return school.schoolAdmins.map((admin) => {
+                              const isActive = admin.status === 'ACTIVE';
+                              const isLastActiveAdmin = isActive && activeAdminCount <= 1;
+                              return (
+                                <div key={admin.userId} className="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                                  <small className="text-body-secondary d-inline-flex align-items-center gap-1 flex-wrap">
+                                    <i className="bi bi-person-fill" />
+                                    <strong>{admin.fullName}</strong>
+                                    <span>&middot; {admin.email}</span>
+                                    <Badge tone={isActive ? 'green' : 'amber'}>
+                                      <i className={`bi ${isActive ? 'bi-check-circle-fill' : 'bi-pause-circle-fill'} me-1`} />
+                                      {isActive ? 'Active' : 'Suspended'}
+                                    </Badge>
+                                  </small>
+                                  <div className="d-inline-flex align-items-center gap-1">
+                                    {isActive ? (
+                                      <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-warning py-0 px-2 d-inline-flex align-items-center gap-1"
+                                        disabled={isLastActiveAdmin}
+                                        title={
+                                          isLastActiveAdmin
+                                            ? 'Every school must have at least one active School Admin'
+                                            : `Suspend ${admin.fullName}`
+                                        }
+                                        onClick={() =>
+                                          setPendingAction({
+                                            action: 'suspend',
+                                            schoolId: school.id,
+                                            schoolName: school.name,
+                                            userId: admin.userId,
+                                            fullName: admin.fullName,
+                                            email: admin.email,
+                                          })
+                                        }
+                                      >
+                                        <i className="bi bi-pause-circle" />
+                                        <span>Suspend</span>
+                                      </button>
+                                    ) : (
+                                      <button
+                                        type="button"
+                                        className="btn btn-sm btn-outline-success py-0 px-2 d-inline-flex align-items-center gap-1"
+                                        title={`Activate ${admin.fullName}`}
+                                        onClick={() =>
+                                          void setSchoolAdminStatus(school.id, admin.userId, admin.email, 'ACTIVE').catch(notifyError)
+                                        }
+                                      >
+                                        <i className="bi bi-play-circle" />
+                                        <span>Activate</span>
+                                      </button>
+                                    )}
+                                    <button
+                                      type="button"
+                                      className="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1"
+                                      disabled={isLastActiveAdmin}
+                                      title={
+                                        isLastActiveAdmin
+                                          ? 'Every school must have at least one active School Admin'
+                                          : `Remove ${admin.fullName}`
+                                      }
+                                      onClick={() =>
+                                        setPendingAction({
+                                          action: 'remove',
+                                          schoolId: school.id,
+                                          schoolName: school.name,
+                                          userId: admin.userId,
+                                          fullName: admin.fullName,
+                                          email: admin.email,
+                                        })
+                                      }
+                                    >
+                                      <i className="bi bi-trash3" />
+                                      <span>Remove</span>
+                                    </button>
+                                  </div>
+                                </div>
+                              );
+                            });
+                          })()}
                         </div>
                       </td>
                       <td>
-                        <Button
-                          size="sm"
-                          variant="primary"
-                          onClick={() => {
-                            setSelectedSchoolId(school.id);
-                            setTab('add_admin');
-                          }}
-                        >
-                          <i className="bi bi-person-plus-fill" />
-                          <span>Add Admin</span>
-                        </Button>
+                        <div className="d-flex flex-wrap gap-2">
+                          <Button
+                            size="sm"
+                            variant="primary"
+                            onClick={() => {
+                              setSelectedSchoolId(school.id);
+                              setTab('add_admin');
+                            }}
+                          >
+                            <i className="bi bi-person-plus-fill" />
+                            <span>Add Admin</span>
+                          </Button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
+                            onClick={() =>
+                              setPendingAction({
+                                action: 'delete_school',
+                                schoolId: school.id,
+                                schoolName: school.name,
+                                schoolSlug: school.slug,
+                                adminCount: school.schoolAdmins.length,
+                              })
+                            }
+                          >
+                            <i className="bi bi-trash3" />
+                            <span>Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -394,57 +478,99 @@ export function PlatformPage() {
         </Card>
       )}
 
-      {pendingRemoval && (
+      {pendingAction && (
         <div
           className="modal d-block bg-dark bg-opacity-50"
           tabIndex={-1}
           role="dialog"
           aria-modal="true"
-          aria-labelledby="removeAdminModalTitle"
+          aria-labelledby="confirmAdminActionTitle"
         >
           <div className="modal-dialog modal-dialog-centered">
             <div className="modal-content shadow">
               <div className="modal-header">
-                <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="removeAdminModalTitle">
-                  <i className="bi bi-exclamation-triangle-fill text-danger" />
-                  <span>Confirm School Admin Removal</span>
+                <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="confirmAdminActionTitle">
+                  <i
+                    className={`bi ${
+                      pendingAction.action === 'suspend'
+                        ? 'bi-pause-circle-fill text-warning'
+                        : 'bi-exclamation-triangle-fill text-danger'
+                    }`}
+                  />
+                  <span>
+                    {pendingAction.action === 'delete_school'
+                      ? 'Confirm School Deletion'
+                      : pendingAction.action === 'remove'
+                        ? 'Confirm School Admin Removal'
+                        : 'Confirm School Admin Suspension'}
+                  </span>
                 </h5>
                 <button
                   type="button"
                   className="btn-close"
                   aria-label="Close"
-                  disabled={removing}
-                  onClick={() => setPendingRemoval(null)}
+                  disabled={submittingAction}
+                  onClick={() => setPendingAction(null)}
                 />
               </div>
               <div className="modal-body">
-                <p className="mb-2">
-                  Are you sure you want to remove <strong>{pendingRemoval.fullName}</strong> (<code>{pendingRemoval.email}</code>) as a School Admin for{' '}
-                  <strong>{pendingRemoval.schoolName}</strong>?
-                </p>
-                <p className="text-body-secondary small mb-0">
-                  <i className="bi bi-info-circle me-1" />
-                  They will no longer be able to sign in as School Admin for this school.
-                </p>
+                {pendingAction.action === 'delete_school' ? (
+                  <>
+                    <p className="mb-2">
+                      Are you sure you want to delete <strong>{pendingAction.schoolName}</strong> (
+                      <code>{pendingAction.schoolSlug}</code>)?
+                    </p>
+                    <p className="text-body-secondary small mb-0">
+                      <i className="bi bi-info-circle me-1" />
+                      This will permanently remove the school, its roles, and all {pendingAction.adminCount} School Admin account(s).
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="mb-2">
+                      Are you sure you want to {pendingAction.action} <strong>{pendingAction.fullName}</strong> (
+                      <code>{pendingAction.email}</code>) as a School Admin for{' '}
+                      <strong>{pendingAction.schoolName}</strong>?
+                    </p>
+                    <p className="text-body-secondary small mb-0">
+                      <i className="bi bi-info-circle me-1" />
+                      {pendingAction.action === 'remove'
+                        ? 'They will be permanently removed from this school.'
+                        : 'They will not be able to sign in while suspended. You can reactivate them anytime.'}
+                    </p>
+                  </>
+                )}
               </div>
               <div className="modal-footer">
                 <button
                   type="button"
                   className="btn btn-outline-secondary d-inline-flex align-items-center gap-1"
-                  disabled={removing}
-                  onClick={() => setPendingRemoval(null)}
+                  disabled={submittingAction}
+                  onClick={() => setPendingAction(null)}
                 >
                   <i className="bi bi-x-lg" />
                   <span>Cancel</span>
                 </button>
                 <button
                   type="button"
-                  className="btn btn-danger d-inline-flex align-items-center gap-1"
-                  disabled={removing}
-                  onClick={() => void handleConfirmRemoval()}
+                  className={`btn d-inline-flex align-items-center gap-1 ${
+                    pendingAction.action === 'suspend' ? 'btn-warning' : 'btn-danger'
+                  }`}
+                  disabled={submittingAction}
+                  onClick={() => void handleConfirmAction()}
                 >
-                  <i className="bi bi-trash3-fill" />
-                  <span>{removing ? 'Removing...' : 'Yes, Remove Admin'}</span>
+                  <i className={`bi ${pendingAction.action === 'suspend' ? 'bi-pause-circle-fill' : 'bi-trash3-fill'}`} />
+                  <span>
+                    {submittingAction
+                      ? pendingAction.action === 'suspend'
+                        ? 'Suspending...'
+                        : 'Deleting...'
+                      : pendingAction.action === 'delete_school'
+                        ? 'Yes, Delete School'
+                        : pendingAction.action === 'remove'
+                          ? 'Yes, Remove Admin'
+                          : 'Yes, Suspend Admin'}
+                  </span>
                 </button>
               </div>
             </div>

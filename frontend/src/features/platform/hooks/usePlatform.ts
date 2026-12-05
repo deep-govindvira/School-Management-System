@@ -14,9 +14,7 @@ export function usePlatform() {
     try {
       const list = await platformService.listSchools();
       setSchools(list);
-      if (list.length > 0) {
-        setSelectedSchoolId((prev) => prev || list[0].id);
-      }
+      setSelectedSchoolId((prev) => (list.some((s) => s.id === prev) ? prev : list[0]?.id ?? ''));
     } finally {
       setLoading(false);
     }
@@ -33,6 +31,12 @@ export function usePlatform() {
     await load();
   };
 
+  const deleteSchool = async (tenantId: string, schoolName: string) => {
+    await platformService.deleteSchool(tenantId);
+    notify('success', `Deleted school "${schoolName}"`);
+    await load();
+  };
+
   const addSchoolAdmin = async (tenantId: string, payload: AddSchoolAdminPayload) => {
     await platformService.addSchoolAdmin(tenantId, payload);
     notify('success', `Added School Admin ${payload.email}`);
@@ -45,13 +49,29 @@ export function usePlatform() {
     await load();
   };
 
+  const setSchoolAdminStatus = async (
+    tenantId: string,
+    userId: string,
+    email: string,
+    status: 'ACTIVE' | 'SUSPENDED'
+  ) => {
+    await platformService.updateSchoolAdminStatus(tenantId, userId, status);
+    notify(
+      'success',
+      status === 'SUSPENDED' ? `Suspended School Admin ${email}` : `Activated School Admin ${email}`
+    );
+    await load();
+  };
+
   return {
     schools,
     selectedSchoolId,
     setSelectedSchoolId,
     loading,
     registerSchool,
+    deleteSchool,
     addSchoolAdmin,
     removeSchoolAdmin,
+    setSchoolAdminStatus,
   };
 }
