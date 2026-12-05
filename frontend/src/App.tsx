@@ -5,15 +5,24 @@ import {
   BookOpen,
   Building2,
   CalendarCheck,
+  ClipboardCheck,
+  Clock,
   CreditCard,
   FileText,
   GraduationCap,
   LayoutDashboard,
   LogOut,
+  Settings,
   ShieldCheck,
   Users,
 } from 'lucide-react';
 import { api, loadSession, saveSession, type AuthSession } from './api/client';
+import {
+  PlatformPanel,
+  PrincipalReportsApprovalsPanel,
+  SchoolSetupPanel,
+  TimetableHomeworkPanel,
+} from './components/RolePanels';
 import { LoginPage } from './pages/LoginPage';
 import type {
   AcademicYearDto,
@@ -22,21 +31,36 @@ import type {
   AttendanceRecordView,
   AuditLogDto,
   BookDto,
+  ExpenseDto,
   FeeStructureDto,
+  FinancialReportDto,
+  GradeLevelDto,
   InvoiceDto,
   LedgerEntryDto,
   LoanDto,
   MeResponse,
+  MyAttendanceDto,
   NotificationDeliveryDto,
   ReportCardDto,
   ScoreRowDto,
   SectionDto,
   StudentRowDto,
-  TenantSummary,
+  StudentScoreDetailDto,
   TermDto,
 } from './types';
 
-type Tab = 'dashboard' | 'directory' | 'attendance' | 'gradebook' | 'billing' | 'library' | 'platform' | 'comms';
+type Tab =
+  | 'dashboard'
+  | 'platform'
+  | 'school_setup'
+  | 'principal'
+  | 'directory'
+  | 'timetable'
+  | 'attendance'
+  | 'gradebook'
+  | 'billing'
+  | 'library'
+  | 'comms';
 
 function formatDetailKey(key: string): string {
   return key
@@ -72,38 +96,44 @@ export default function App() {
 
   const [years, setYears] = useState<AcademicYearDto[]>([]);
   const [terms, setTerms] = useState<TermDto[]>([]);
+  const [grades, setGrades] = useState<GradeLevelDto[]>([]);
   const [sections, setSections] = useState<SectionDto[]>([]);
   const [students, setStudents] = useState<StudentRowDto[]>([]);
 
   const [selectedSectionId, setSelectedSectionId] = useState('');
   const [attendanceDate, setAttendanceDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [attendanceRows, setAttendanceRows] = useState<AttendanceRecordView[]>([]);
+  const [myAttendance, setMyAttendance] = useState<MyAttendanceDto[]>([]);
 
   const [assessments, setAssessments] = useState<AssessmentDto[]>([]);
   const [selectedAssessmentId, setSelectedAssessmentId] = useState('');
   const [scores, setScores] = useState<ScoreRowDto[]>([]);
+  const [myScores, setMyScores] = useState<StudentScoreDetailDto[]>([]);
   const [reportCards, setReportCards] = useState<ReportCardDto[]>([]);
 
   const [feeStructures, setFeeStructures] = useState<FeeStructureDto[]>([]);
   const [invoices, setInvoices] = useState<InvoiceDto[]>([]);
   const [ledger, setLedger] = useState<LedgerEntryDto[]>([]);
+  const [expenses, setExpenses] = useState<ExpenseDto[]>([]);
+  const [financialReport, setFinancialReport] = useState<FinancialReportDto | null>(null);
+  const [expCategory, setExpCategory] = useState('UTILITIES');
+  const [expDesc, setExpDesc] = useState('');
+  const [expAmountUsd, setExpAmountUsd] = useState('150');
+  const [expDate, setExpDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   const [announcements, setAnnouncements] = useState<AnnouncementDto[]>([]);
   const [deliveries, setDeliveries] = useState<NotificationDeliveryDto[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogDto[]>([]);
   const [books, setBooks] = useState<BookDto[]>([]);
   const [loans, setLoans] = useState<LoanDto[]>([]);
-  const [tenants, setTenants] = useState<TenantSummary[]>([]);
 
-  // Library & Tenant forms
+  // Library forms
   const [bookIsbn, setBookIsbn] = useState('');
   const [bookTitle, setBookTitle] = useState('');
   const [bookAuthor, setBookAuthor] = useState('');
   const [bookCopies, setBookCopies] = useState(3);
   const [issueBookId, setIssueBookId] = useState('');
   const [issueStudentId, setIssueStudentId] = useState('');
-  const [newTenantSlug, setNewTenantSlug] = useState('');
-  const [newTenantName, setNewTenantName] = useState('');
 
   // Enroll Student Form State
   const [newAdmNo, setNewAdmNo] = useState('');
@@ -124,14 +154,16 @@ export default function App() {
       const profile = await api.me();
       setMe(profile);
       const canReadStudents = profile.permissions.includes('STUDENT_READ');
-      const [yrs, tms, secs, studs] = await Promise.all([
+      const [yrs, tms, grds, secs, studs] = await Promise.all([
         api.listAcademicYears(),
         api.listTerms(),
+        api.listGrades(),
         api.listSections(),
         canReadStudents ? api.listStudents() : Promise.resolve([]),
       ]);
       setYears(yrs);
       setTerms(tms);
+      setGrades(grds);
       setSections(secs);
       setStudents(studs);
       if (secs.length > 0 && !selectedSectionId) {
@@ -153,21 +185,37 @@ export default function App() {
 
   useEffect(() => {
     if (!me) return;
-    if (tab === 'attendance' && selectedSectionId) {
-      void api.getAttendanceSession(selectedSectionId, attendanceDate).then(setAttendanceRows).catch(showErr);
+    if (tab === 'attendance') {
+      if (hasPerm('ATTENDANCE_MARK') && selectedSectionId) {
+        void api.getAttendanceSession(selectedSectionId, attendanceDate).then(setAttendanceRows).catch(showErr);
+      }
+      if (me.roles.includes('STUDENT') || me.roles.includes('PARENT')) {
+        void api.getMyAttendance().then(setMyAttendance).catch(showErr);
+      }
     } else if (tab === 'gradebook' && hasPerm('GRADEBOOK_READ')) {
-      void api.listAssessments().then((list) => {
-        setAssessments(list);
-        if (list.length > 0 && !selectedAssessmentId) {
-          setSelectedAssessmentId(list[0].id);
-        }
-      });
+      if (hasPerm('GRADEBOOK_WRITE') || hasPerm('SCHOOL_REPORTS_READ')) {
+        void api.listAssessments().then((list) => {
+          setAssessments(list);
+          if (list.length > 0 && !selectedAssessmentId) {
+            setSelectedAssessmentId(list[0].id);
+          }
+        });
+      }
+      if (me.roles.includes('STUDENT') || me.roles.includes('PARENT')) {
+        void api.getMyScores().then(setMyScores).catch(showErr);
+      }
       void api.listReportCards().then(setReportCards);
-    } else if (tab === 'billing' && (hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY'))) {
+    } else if (tab === 'billing' && (hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY') || hasPerm('FINANCIAL_REPORTS_READ'))) {
       void api.listFeeStructures().then(setFeeStructures);
       void api.listInvoices().then(setInvoices);
       if (hasPerm('BILLING_MANAGE')) {
         void api.listLedger().then(setLedger);
+      }
+      if (hasPerm('FINANCIAL_REPORTS_READ') || hasPerm('EXPENSES_MANAGE')) {
+        void api.listExpenses().then(setExpenses);
+      }
+      if (hasPerm('FINANCIAL_REPORTS_READ')) {
+        void api.getFinancialReport().then(setFinancialReport);
       }
     } else if (tab === 'library' && hasPerm('LIBRARY_READ')) {
       void api.listBooks().then((b) => {
@@ -175,8 +223,6 @@ export default function App() {
         if (b.length > 0 && !issueBookId) setIssueBookId(b[0].id);
       });
       void api.listLoans().then(setLoans);
-    } else if (tab === 'platform' && hasPerm('PLATFORM_ADMIN')) {
-      void api.listAllTenants().then(setTenants);
     } else if (tab === 'comms') {
       void api.listAnnouncements().then(setAnnouncements);
       void api.listNotifications().then(setDeliveries);
@@ -360,12 +406,27 @@ export default function App() {
         </button>
         {hasPerm('PLATFORM_ADMIN') && (
           <button className={`nav-btn ${tab === 'platform' ? 'active' : ''}`} onClick={() => setTab('platform')}>
-            <Building2 size={17} /> Platform Tenants
+            <Building2 size={17} /> Platform Control
+          </button>
+        )}
+        {hasPerm('SCHOOL_SETUP_MANAGE') && (
+          <button className={`nav-btn ${tab === 'school_setup' ? 'active' : ''}`} onClick={() => setTab('school_setup')}>
+            <Settings size={17} /> School Setup
+          </button>
+        )}
+        {(hasPerm('APPROVALS_MANAGE') || hasPerm('SCHOOL_REPORTS_READ')) && (
+          <button className={`nav-btn ${tab === 'principal' ? 'active' : ''}`} onClick={() => setTab('principal')}>
+            <ClipboardCheck size={17} /> Approvals &amp; Reports
           </button>
         )}
         {hasPerm('STUDENT_READ') && (
           <button className={`nav-btn ${tab === 'directory' ? 'active' : ''}`} onClick={() => setTab('directory')}>
-            <Users size={17} /> Students & Directory
+            <Users size={17} /> Students &amp; Directory
+          </button>
+        )}
+        {(hasPerm('TIMETABLE_READ') || hasPerm('HOMEWORK_READ')) && (
+          <button className={`nav-btn ${tab === 'timetable' ? 'active' : ''}`} onClick={() => setTab('timetable')}>
+            <Clock size={17} /> Timetable &amp; Homework
           </button>
         )}
         {hasPerm('ATTENDANCE_READ') && (
@@ -375,12 +436,12 @@ export default function App() {
         )}
         {hasPerm('GRADEBOOK_READ') && (
           <button className={`nav-btn ${tab === 'gradebook' ? 'active' : ''}`} onClick={() => setTab('gradebook')}>
-            <BookOpen size={17} /> Gradebook & PDFs
+            <BookOpen size={17} /> Marks &amp; Reports
           </button>
         )}
-        {(hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY')) && (
+        {(hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY') || hasPerm('FINANCIAL_REPORTS_READ')) && (
           <button className={`nav-btn ${tab === 'billing' ? 'active' : ''}`} onClick={() => setTab('billing')}>
-            <CreditCard size={17} /> Fees & Ledger
+            <CreditCard size={17} /> Fees &amp; Finance
           </button>
         )}
         {hasPerm('LIBRARY_READ') && (
@@ -389,7 +450,7 @@ export default function App() {
           </button>
         )}
         <button className={`nav-btn ${tab === 'comms' ? 'active' : ''}`} onClick={() => setTab('comms')}>
-          <Bell size={17} /> Comms & Audit
+          <Bell size={17} /> Comms &amp; Audit
         </button>
 
         <div style={{ marginTop: 'auto', paddingTop: 16, borderTop: '1px solid #1e293b' }}>
@@ -527,117 +588,157 @@ export default function App() {
         )}
 
         {tab === 'attendance' && (
-          <div className="card">
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 16 }}>
-              <select style={{ maxWidth: 260 }} value={selectedSectionId} onChange={(e) => setSelectedSectionId(e.target.value)}>
-                {sections.map((s) => <option key={s.id} value={s.id}>{s.gradeName} — {s.name}</option>)}
-              </select>
-              <input style={{ maxWidth: 180 }} type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} />
-              {hasPerm('ATTENDANCE_MARK') && (
-                <button className="btn btn-primary" onClick={handleSaveAttendance}>Save Attendance</button>
-              )}
-            </div>
+          <>
+            {hasPerm('ATTENDANCE_MARK') && (
+              <div className="card">
+                <div style={{ display: 'flex', gap: 12, alignItems: 'center', marginBottom: 16 }}>
+                  <select style={{ maxWidth: 260 }} value={selectedSectionId} onChange={(e) => setSelectedSectionId(e.target.value)}>
+                    {sections.map((s) => <option key={s.id} value={s.id}>{s.gradeName} — {s.name}</option>)}
+                  </select>
+                  <input style={{ maxWidth: 180 }} type="date" value={attendanceDate} onChange={(e) => setAttendanceDate(e.target.value)} />
+                  <button className="btn btn-primary" onClick={handleSaveAttendance}>Save Attendance</button>
+                </div>
 
-            <table>
-              <thead>
-                <tr><th>Roll #</th><th>Admission #</th><th>Student</th><th>Status</th></tr>
-              </thead>
-              <tbody>
-                {attendanceRows.map((row, idx) => (
-                  <tr key={row.enrollmentId}>
-                    <td>{row.rollNumber ?? '—'}</td>
-                    <td>{row.admissionNo}</td>
-                    <td><strong>{row.studentName}</strong></td>
-                    <td>
-                      {hasPerm('ATTENDANCE_MARK') ? (
-                        <div style={{ display: 'flex', gap: 6 }}>
-                          {['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].map((st) => (
-                            <button
-                              key={st}
-                              type="button"
-                              className={`btn btn-sm ${row.status === st ? 'btn-primary' : ''}`}
-                              onClick={() => {
-                                const next = [...attendanceRows];
-                                next[idx] = { ...row, status: st };
-                                setAttendanceRows(next);
-                              }}
-                            >
-                              {st}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <span className={`badge ${row.status === 'ABSENT' ? 'badge-red' : 'badge-green'}`}>{row.status}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                <table>
+                  <thead>
+                    <tr><th>Roll #</th><th>Admission #</th><th>Student</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    {attendanceRows.map((row, idx) => (
+                      <tr key={row.enrollmentId}>
+                        <td>{row.rollNumber ?? '—'}</td>
+                        <td>{row.admissionNo}</td>
+                        <td><strong>{row.studentName}</strong></td>
+                        <td>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            {['PRESENT', 'ABSENT', 'LATE', 'EXCUSED'].map((st) => (
+                              <button
+                                key={st}
+                                type="button"
+                                className={`btn btn-sm ${row.status === st ? 'btn-primary' : ''}`}
+                                onClick={() => {
+                                  const next = [...attendanceRows];
+                                  next[idx] = { ...row, status: st };
+                                  setAttendanceRows(next);
+                                }}
+                              >
+                                {st}
+                              </button>
+                            ))}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {(me.roles.includes('STUDENT') || me.roles.includes('PARENT')) && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Attendance History</h3>
+                <table>
+                  <thead><tr><th>Date</th><th>Student</th><th>Section</th><th>Status</th><th>Remarks</th></tr></thead>
+                  <tbody>
+                    {myAttendance.map((a, idx) => (
+                      <tr key={`${a.sessionDate}-${idx}`}>
+                        <td>{a.sessionDate}</td>
+                        <td><strong>{a.studentName}</strong></td>
+                        <td>{a.sectionName}</td>
+                        <td><span className={`badge ${a.status === 'ABSENT' ? 'badge-red' : 'badge-green'}`}>{a.status}</span></td>
+                        <td>{a.remarks ?? '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </>
         )}
 
         {tab === 'gradebook' && (
           <>
-            <div className="card">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                  <select style={{ minWidth: 300 }} value={selectedAssessmentId} onChange={(e) => setSelectedAssessmentId(e.target.value)}>
-                    {assessments.map((a) => (
-                      <option key={a.id} value={a.id}>{a.sectionName} · {a.subjectName} — {a.title} (Max {a.maxMarks})</option>
-                    ))}
-                  </select>
-                  {hasPerm('GRADEBOOK_WRITE') && (
-                    <button className="btn btn-primary" onClick={handleSaveScores}>Save Marks</button>
+            {(hasPerm('GRADEBOOK_WRITE') || hasPerm('SCHOOL_REPORTS_READ')) && (
+              <div className="card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+                    <select style={{ minWidth: 300 }} value={selectedAssessmentId} onChange={(e) => setSelectedAssessmentId(e.target.value)}>
+                      {assessments.map((a) => (
+                        <option key={a.id} value={a.id}>{a.sectionName} · {a.subjectName} — {a.title} (Max {a.maxMarks})</option>
+                      ))}
+                    </select>
+                    {hasPerm('GRADEBOOK_WRITE') && (
+                      <button className="btn btn-primary" onClick={handleSaveScores}>Save Marks</button>
+                    )}
+                  </div>
+                  {hasPerm('GRADEBOOK_PUBLISH') && (
+                    <button className="btn" onClick={handleGenerateReportCards}>
+                      <FileText size={16} /> Generate Report Cards
+                    </button>
                   )}
                 </div>
-                {hasPerm('GRADEBOOK_PUBLISH') && (
-                  <button className="btn" onClick={handleGenerateReportCards}>
-                    <FileText size={16} /> Generate Report Cards
-                  </button>
-                )}
-              </div>
 
-              <table>
-                <thead>
-                  <tr><th>Admission #</th><th>Student</th><th>Marks Obtained</th><th>Absent</th></tr>
-                </thead>
-                <tbody>
-                  {scores.map((sc, idx) => (
-                    <tr key={sc.enrollmentId}>
-                      <td>{sc.admissionNo}</td>
-                      <td><strong>{sc.studentName}</strong></td>
-                      <td style={{ maxWidth: 140 }}>
-                        <input
-                          type="number"
-                          step="0.5"
-                          disabled={!hasPerm('GRADEBOOK_WRITE') || sc.isAbsent}
-                          value={sc.marksObtained ?? ''}
-                          onChange={(e) => {
-                            const next = [...scores];
-                            next[idx] = { ...sc, marksObtained: e.target.value === '' ? null : Number(e.target.value) };
-                            setScores(next);
-                          }}
-                        />
-                      </td>
-                      <td>
-                        <input
-                          type="checkbox"
-                          style={{ width: 'auto' }}
-                          disabled={!hasPerm('GRADEBOOK_WRITE')}
-                          checked={sc.isAbsent}
-                          onChange={(e) => {
-                            const next = [...scores];
-                            next[idx] = { ...sc, isAbsent: e.target.checked };
-                            setScores(next);
-                          }}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                <table>
+                  <thead>
+                    <tr><th>Admission #</th><th>Student</th><th>Marks Obtained</th><th>Absent</th></tr>
+                  </thead>
+                  <tbody>
+                    {scores.map((sc, idx) => (
+                      <tr key={sc.enrollmentId}>
+                        <td>{sc.admissionNo}</td>
+                        <td><strong>{sc.studentName}</strong></td>
+                        <td style={{ maxWidth: 140 }}>
+                          <input
+                            type="number"
+                            step="0.5"
+                            disabled={!hasPerm('GRADEBOOK_WRITE') || sc.isAbsent}
+                            value={sc.marksObtained ?? ''}
+                            onChange={(e) => {
+                              const next = [...scores];
+                              next[idx] = { ...sc, marksObtained: e.target.value === '' ? null : Number(e.target.value) };
+                              setScores(next);
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="checkbox"
+                            style={{ width: 'auto' }}
+                            disabled={!hasPerm('GRADEBOOK_WRITE')}
+                            checked={sc.isAbsent}
+                            onChange={(e) => {
+                              const next = [...scores];
+                              next[idx] = { ...sc, isAbsent: e.target.checked };
+                              setScores(next);
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {(me.roles.includes('STUDENT') || me.roles.includes('PARENT')) && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Assessment Marks</h3>
+                <table>
+                  <thead><tr><th>Student</th><th>Subject</th><th>Assessment</th><th>Type</th><th>Score</th></tr></thead>
+                  <tbody>
+                    {myScores.map((ms, idx) => (
+                      <tr key={idx}>
+                        <td><strong>{ms.studentName}</strong></td>
+                        <td>{ms.subjectName}</td>
+                        <td>{ms.assessmentTitle}</td>
+                        <td><span className="badge">{ms.assessmentType}</span></td>
+                        <td>{ms.isAbsent ? 'ABSENT' : `${ms.marksObtained ?? '—'} / ${ms.maxMarks}`}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
 
             <div className="card">
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -672,6 +773,69 @@ export default function App() {
 
         {tab === 'billing' && (
           <>
+            {hasPerm('FINANCIAL_REPORTS_READ') && financialReport && (
+              <div className="kpi-grid">
+                <div className="kpi-card"><div className="kpi-label">Total Invoiced</div><div className="kpi-value">${(financialReport.totalInvoicedMinor / 100).toFixed(2)}</div></div>
+                <div className="kpi-card"><div className="kpi-label">Fee Collected</div><div className="kpi-value">${(financialReport.totalCollectedMinor / 100).toFixed(2)}</div></div>
+                <div className="kpi-card"><div className="kpi-label">Pending Receivables</div><div className="kpi-value">${(financialReport.totalPendingMinor / 100).toFixed(2)}</div></div>
+                <div className="kpi-card"><div className="kpi-label">Total Expenses</div><div className="kpi-value">${(financialReport.totalExpensesMinor / 100).toFixed(2)}</div></div>
+                <div className="kpi-card"><div className="kpi-label">Net Cash Flow</div><div className="kpi-value">${(financialReport.netCashFlowMinor / 100).toFixed(2)}</div></div>
+              </div>
+            )}
+
+            {hasPerm('EXPENSES_MANAGE') && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>Record Expense</h3>
+                <form
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    try {
+                      await api.createExpense(expCategory, expDesc, Math.round(Number(expAmountUsd) * 100), me.tenant.currency, expDate);
+                      setExpDesc('');
+                      setBanner({ type: 'success', text: 'Expense recorded' });
+                      setExpenses(await api.listExpenses());
+                      if (hasPerm('FINANCIAL_REPORTS_READ')) setFinancialReport(await api.getFinancialReport());
+                    } catch (err) {
+                      showErr(err);
+                    }
+                  }}
+                >
+                  <div className="form-grid">
+                    <select value={expCategory} onChange={(e) => setExpCategory(e.target.value)}>
+                      <option value="UTILITIES">UTILITIES</option>
+                      <option value="LAB_SUPPLIES">LAB_SUPPLIES</option>
+                      <option value="MAINTENANCE">MAINTENANCE</option>
+                      <option value="PAYROLL">PAYROLL</option>
+                    </select>
+                    <input placeholder="Description" value={expDesc} onChange={(e) => setExpDesc(e.target.value)} required />
+                    <input type="number" step="0.01" placeholder="Amount" value={expAmountUsd} onChange={(e) => setExpAmountUsd(e.target.value)} required />
+                    <input type="date" value={expDate} onChange={(e) => setExpDate(e.target.value)} required />
+                  </div>
+                  <button className="btn btn-primary" type="submit">Add Expense</button>
+                </form>
+              </div>
+            )}
+
+            {hasPerm('FINANCIAL_REPORTS_READ') && expenses.length > 0 && (
+              <div className="card">
+                <h3 style={{ marginTop: 0 }}>School Expenses</h3>
+                <table>
+                  <thead><tr><th>Date</th><th>Category</th><th>Description</th><th>Amount</th><th>Recorded By</th></tr></thead>
+                  <tbody>
+                    {expenses.map((ex) => (
+                      <tr key={ex.id}>
+                        <td>{ex.expenseDate}</td>
+                        <td><span className="badge">{ex.category}</span></td>
+                        <td>{ex.description}</td>
+                        <td>${(ex.amountMinor / 100).toFixed(2)} {ex.currency}</td>
+                        <td>{ex.recordedByName}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             {hasPerm('BILLING_MANAGE') && (
               <div className="card">
                 <h3 style={{ marginTop: 0 }}>Fee Structures</h3>
@@ -926,10 +1090,10 @@ export default function App() {
             </div>
 
             <div className="card">
-              <h3 style={{ marginTop: 0 }}>Book Loans</h3>
+              <h3 style={{ marginTop: 0 }}>Book Loans &amp; Fines</h3>
               <table>
                 <thead>
-                  <tr><th>Book</th><th>Student</th><th>Issued</th><th>Due</th><th>Status</th><th>Action</th></tr>
+                  <tr><th>Book</th><th>Student</th><th>Issued</th><th>Due</th><th>Status</th><th>Fine</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                   {loans.map((l) => (
@@ -940,6 +1104,13 @@ export default function App() {
                       <td>{l.dueDate}</td>
                       <td><span className={`badge ${l.status === 'RETURNED' ? 'badge-green' : 'badge-amber'}`}>{l.status}</span></td>
                       <td>
+                        {l.fineMinor > 0 ? (
+                          <span className={`badge ${l.finePaid ? 'badge-green' : 'badge-red'}`}>
+                            ${(l.fineMinor / 100).toFixed(2)} {l.finePaid ? '(Paid)' : '(Unpaid)'}
+                          </span>
+                        ) : '$0.00'}
+                      </td>
+                      <td style={{ display: 'flex', gap: 6 }}>
                         {hasPerm('LIBRARY_MANAGE') && l.status === 'ISSUED' && (
                           <button
                             className="btn btn-sm"
@@ -953,6 +1124,28 @@ export default function App() {
                             Mark Returned
                           </button>
                         )}
+                        {hasPerm('LIBRARY_MANAGE') && l.fineMinor === 0 && (
+                          <button
+                            className="btn btn-sm"
+                            onClick={async () => {
+                              await api.assessFine(l.id, 500);
+                              setLoans(await api.listLoans());
+                            }}
+                          >
+                            Assess $5 Fine
+                          </button>
+                        )}
+                        {hasPerm('LIBRARY_MANAGE') && l.fineMinor > 0 && !l.finePaid && (
+                          <button
+                            className="btn btn-sm btn-primary"
+                            onClick={async () => {
+                              await api.payFine(l.id);
+                              setLoans(await api.listLoans());
+                            }}
+                          >
+                            Mark Fine Paid
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -963,51 +1156,37 @@ export default function App() {
         )}
 
         {tab === 'platform' && hasPerm('PLATFORM_ADMIN') && (
-          <>
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>Provision New School Tenant</h3>
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  try {
-                    await api.createTenant(newTenantSlug, newTenantName);
-                    setNewTenantSlug('');
-                    setNewTenantName('');
-                    setBanner({ type: 'success', text: 'New school tenant provisioned with default roles' });
-                    setTenants(await api.listAllTenants());
-                  } catch (err) {
-                    showErr(err);
-                  }
-                }}
-              >
-                <div className="form-grid">
-                  <input placeholder="Slug (e.g. oakridge)" value={newTenantSlug} onChange={(e) => setNewTenantSlug(e.target.value)} required />
-                  <input placeholder="School Name" value={newTenantName} onChange={(e) => setNewTenantName(e.target.value)} required />
-                </div>
-                <button className="btn btn-primary" type="submit">Create Tenant</button>
-              </form>
-            </div>
+          <PlatformPanel
+            me={me}
+            onNotify={(type, text) => setBanner({ type, text })}
+            onRefreshCore={loadCore}
+          />
+        )}
 
-            <div className="card">
-              <h3 style={{ marginTop: 0 }}>All Platform Tenants</h3>
-              <table>
-                <thead>
-                  <tr><th>Slug</th><th>Name</th><th>Timezone</th><th>Currency</th><th>Status</th></tr>
-                </thead>
-                <tbody>
-                  {tenants.map((t) => (
-                    <tr key={t.id}>
-                      <td><strong>{t.slug}</strong></td>
-                      <td>{t.name}</td>
-                      <td>{t.timezone}</td>
-                      <td>{t.currency}</td>
-                      <td><span className="badge badge-green">{t.status}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
+        {tab === 'school_setup' && hasPerm('SCHOOL_SETUP_MANAGE') && (
+          <SchoolSetupPanel
+            me={me}
+            years={years}
+            grades={grades}
+            sections={sections}
+            onNotify={(type, text) => setBanner({ type, text })}
+            onRefreshCore={loadCore}
+          />
+        )}
+
+        {tab === 'principal' && (hasPerm('APPROVALS_MANAGE') || hasPerm('SCHOOL_REPORTS_READ')) && (
+          <PrincipalReportsApprovalsPanel
+            terms={terms}
+            onNotify={(type, text) => setBanner({ type, text })}
+            onRefreshCore={loadCore}
+          />
+        )}
+
+        {tab === 'timetable' && (hasPerm('TIMETABLE_READ') || hasPerm('HOMEWORK_READ')) && (
+          <TimetableHomeworkPanel
+            me={me}
+            onNotify={(type, text) => setBanner({ type, text })}
+          />
         )}
       </main>
     </div>

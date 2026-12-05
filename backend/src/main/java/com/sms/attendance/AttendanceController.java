@@ -198,6 +198,78 @@ public class AttendanceController {
         return listLeaveRequests().stream().filter(l -> l.id().equals(id)).findFirst().orElseThrow();
     }
 
+    @PostMapping("/leave-requests/{leaveId}/decision")
+    @PreAuthorize("hasAuthority('APPROVALS_MANAGE')")
+    @Transactional
+    public LeaveRequestDto decideLeaveRequest(
+            @PathVariable UUID leaveId,
+            @Valid @RequestBody LeaveDecisionRequest req) {
+        var actor = TenantContext.currentActorOrNull();
+        String decision = req.status().toUpperCase();
+        if (!"APPROVED".equals(decision) && !"REJECTED".equals(decision)) {
+            throw new DomainConflictException("Decision must be APPROVED or REJECTED");
+        }
+        jdbcTemplate.update(
+                "UPDATE leave_requests SET status = ?, reviewed_by = ? WHERE id = ?",
+                decision, actor.userId(), leaveId
+        );
+        tenantLookupService.recordAudit("LEAVE_REQUEST_" + decision, "leave_request", leaveId.toString(), "{}");
+        return listLeaveRequests().stream().filter(l -> l.id().equals(leaveId)).findFirst().orElseThrow();
+    }
+
+    @GetMapping("/my-records")
+    @PreAuthorize("hasAuthority('ATTENDANCE_READ')")
+    public List<MyAttendanceDto> getMyAttendanceRecords() {
+        var actor = TenantContext.currentActorOrNull();
+        boolean isStaff = actor != null && (actor.hasRole("PRINCIPAL") || actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("TEACHER"));
+        if (actor != null && actor.hasRole("STUDENT") && !isStaff) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT sess.session_date, sec.name AS section_name,
+                           s.first_name || ' ' || s.last_name AS student_name,
+                           ar.status, ar.remarks
+                    FROM attendance_records ar
+                    JOIN attendance_sessions sess ON sess.id = ar.session_id
+                    JOIN sections sec ON sec.id = sess.section_id
+                    JOIN enrollments e ON e.id = ar.enrollment_id
+                    JOIN students s ON s.id = e.student_id
+                    WHERE s.user_id = ?
+                    ORDER BY sess.session_date DESC
+                    LIMIT 50
+                    """,
+                    this::mapMyAttendance, actor.userId()
+            );
+        }
+        return jdbcTemplate.query(
+                """
+                SELECT sess.session_date, sec.name AS section_name,
+                       s.first_name || ' ' || s.last_name AS student_name,
+                       ar.status, ar.remarks
+                FROM attendance_records ar
+                JOIN attendance_sessions sess ON sess.id = ar.session_id
+                JOIN sections sec ON sec.id = sess.section_id
+                JOIN enrollments e ON e.id = ar.enrollment_id
+                JOIN students s ON s.id = e.student_id
+                JOIN student_guardian_links sgl ON sgl.student_id = s.id
+                JOIN guardians g ON g.id = sgl.guardian_id
+                WHERE g.user_id = ?
+                ORDER BY sess.session_date DESC
+                LIMIT 50
+                """,
+                this::mapMyAttendance, actor.userId()
+        );
+    }
+
+    private MyAttendanceDto mapMyAttendance(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        return new MyAttendanceDto(
+                rs.getObject("session_date", LocalDate.class),
+                rs.getString("section_name"),
+                rs.getString("student_name"),
+                rs.getString("status"),
+                rs.getString("remarks")
+        );
+    }
+
     private void publishAbsenceNotification(UUID tenantId, UUID enrollmentId, LocalDate date) {
         List<Map<String, Object>> targets = jdbcTemplate.queryForList(
                 """
@@ -239,4 +311,6 @@ public class AttendanceController {
                                   LocalDate startDate, LocalDate endDate, String reason, String status) {}
     public record CreateLeaveRequest(@NotNull UUID enrollmentId, @NotNull LocalDate startDate,
                                      @NotNull LocalDate endDate, @NotBlank String reason, String attachmentKey) {}
+    public record LeaveDecisionRequest(@NotBlank String status) {}
+    public record MyAttendanceDto(LocalDate sessionDate, String sectionName, String studentName, String status, String remarks) {}
 }

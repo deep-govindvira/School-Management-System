@@ -1,24 +1,38 @@
 import type {
   AcademicYearDto,
+  AllocationDto,
   AnnouncementDto,
   AssessmentDto,
   AttendanceRecordView,
   AuditLogDto,
   BookDto,
+  CampusDto,
+  ExpenseDto,
   FeeStructureDto,
+  FinancialReportDto,
   GradeLevelDto,
+  HomeworkDto,
   InvoiceDto,
+  LeaveRequestDto,
   LedgerEntryDto,
   LoanDto,
   LoginResponse,
   MeResponse,
+  MyAttendanceDto,
   NotificationDeliveryDto,
+  PlatformConfigDto,
   ReportCardDto,
+  SchoolSummaryReportDto,
   ScoreRowDto,
   SectionDto,
+  StudentPerformanceDto,
   StudentRowDto,
+  StudentScoreDetailDto,
+  SubjectDto,
   TenantSummary,
   TermDto,
+  TimetableSlotDto,
+  UserSummaryDto,
 } from '../types';
 
 export interface AuthSession {
@@ -162,6 +176,88 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ slug, name, timezone, currency }),
     }),
+  updateSubscription: (tenantId: string, subscriptionPlan: string, subscriptionStatus: string, maxStudents: number) =>
+    request<TenantSummary>(`/api/v1/platform/tenants/${tenantId}/subscription`, {
+      method: 'PUT',
+      body: JSON.stringify({ subscriptionPlan, subscriptionStatus, maxStudents }),
+    }),
+  provisionSchoolAdmin: (tenantId: string, email: string, fullName: string, password: string) =>
+    request<{ userId: string; email: string; role: string }>(`/api/v1/platform/tenants/${tenantId}/school-admins`, {
+      method: 'POST',
+      body: JSON.stringify({ email, fullName, password }),
+    }),
+  listPlatformConfig: () => request<PlatformConfigDto[]>('/api/v1/platform/config'),
+  updatePlatformConfig: (key: string, value: string) =>
+    request<PlatformConfigDto>(`/api/v1/platform/config/${encodeURIComponent(key)}`, {
+      method: 'PUT',
+      body: JSON.stringify({ value }),
+    }),
+  updateSchoolSettings: (name: string, timezone: string, currency: string) =>
+    request<TenantSummary>('/api/v1/platform/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ name, timezone, currency }),
+    }),
+  listCampuses: () => request<CampusDto[]>('/api/v1/platform/campuses'),
+  listUsers: () => request<UserSummaryDto[]>('/api/v1/users'),
+  createUser: (payload: { email: string; fullName: string; phone?: string; roleCode: string; campusId: string; temporaryPassword: string }) =>
+    request<UserSummaryDto>('/api/v1/users', { method: 'POST', body: JSON.stringify(payload) }),
+
+  createAcademicYear: (campusId: string, name: string, startDate: string, endDate: string) =>
+    request<AcademicYearDto>('/api/v1/academic/years', {
+      method: 'POST',
+      body: JSON.stringify({ campusId, name, startDate, endDate }),
+    }),
+  activateAcademicYear: (yearId: string) =>
+    request<AcademicYearDto>(`/api/v1/academic/years/${yearId}/activate`, { method: 'POST' }),
+  toggleTermLock: (termId: string, locked: boolean) =>
+    request<TermDto>(`/api/v1/academic/terms/${termId}/lock?locked=${locked}`, { method: 'POST' }),
+  createSection: (academicYearId: string, gradeLevelId: string, name: string, capacity: number) =>
+    request<SectionDto>('/api/v1/academic/sections', {
+      method: 'POST',
+      body: JSON.stringify({ academicYearId, gradeLevelId, name, capacity }),
+    }),
+  listSubjects: () => request<SubjectDto[]>('/api/v1/academic/subjects'),
+  createSubject: (code: string, name: string, isElective = false) =>
+    request<SubjectDto>('/api/v1/academic/subjects', {
+      method: 'POST',
+      body: JSON.stringify({ code, name, isElective }),
+    }),
+  listAllocations: () => request<AllocationDto[]>('/api/v1/academic/allocations'),
+  assignTeacher: (academicYearId: string, sectionId: string, subjectId: string, teacherId: string) =>
+    request<AllocationDto>('/api/v1/academic/allocations', {
+      method: 'POST',
+      body: JSON.stringify({ academicYearId, sectionId, subjectId, teacherId }),
+    }),
+  listTimetable: (sectionId?: string) =>
+    request<TimetableSlotDto[]>(sectionId ? `/api/v1/academic/timetable?sectionId=${encodeURIComponent(sectionId)}` : '/api/v1/academic/timetable'),
+  upsertTimetableSlot: (payload: { sectionId: string; subjectId: string; teacherId: string; dayOfWeek: string; periodNo: number; startTime: string; endTime: string; room?: string }) =>
+    request<TimetableSlotDto>('/api/v1/academic/timetable', { method: 'POST', body: JSON.stringify(payload) }),
+  listHomework: () => request<HomeworkDto[]>('/api/v1/academic/homework'),
+  createHomework: (sectionSubjectId: string, title: string, description: string, dueDate: string) =>
+    request<HomeworkDto>('/api/v1/academic/homework', {
+      method: 'POST',
+      body: JSON.stringify({ sectionSubjectId, title, description, dueDate }),
+    }),
+
+  listLeaveRequests: () => request<LeaveRequestDto[]>('/api/v1/attendance/leave-requests'),
+  decideLeaveRequest: (leaveId: string, status: 'APPROVED' | 'REJECTED') =>
+    request<LeaveRequestDto>(`/api/v1/attendance/leave-requests/${leaveId}/decision`, {
+      method: 'POST',
+      body: JSON.stringify({ status }),
+    }),
+  getMyAttendance: () => request<MyAttendanceDto[]>('/api/v1/attendance/my-records'),
+  getMyScores: () => request<StudentScoreDetailDto[]>('/api/v1/gradebook/my-scores'),
+  getStudentPerformance: (sectionId?: string) =>
+    request<StudentPerformanceDto[]>(sectionId ? `/api/v1/gradebook/performance?sectionId=${encodeURIComponent(sectionId)}` : '/api/v1/gradebook/performance'),
+  getSchoolSummary: () => request<SchoolSummaryReportDto>('/api/v1/gradebook/school-summary'),
+
+  listExpenses: () => request<ExpenseDto[]>('/api/v1/billing/expenses'),
+  createExpense: (category: string, description: string, amountMinor: number, currency: string, expenseDate: string) =>
+    request<ExpenseDto>('/api/v1/billing/expenses', {
+      method: 'POST',
+      body: JSON.stringify({ category, description, amountMinor, currency, expenseDate }),
+    }),
+  getFinancialReport: () => request<FinancialReportDto>('/api/v1/billing/financial-report'),
 
   listBooks: () => request<BookDto[]>('/api/v1/library/books'),
   addBook: (isbn: string, title: string, author: string, totalCopies: number) =>
@@ -177,4 +273,11 @@ export const api = {
     }),
   returnBook: (loanId: string) =>
     request<LoanDto>(`/api/v1/library/loans/${loanId}/return`, { method: 'POST' }),
+  assessFine: (loanId: string, fineMinor: number) =>
+    request<LoanDto>(`/api/v1/library/loans/${loanId}/assess-fine`, {
+      method: 'POST',
+      body: JSON.stringify({ fineMinor }),
+    }),
+  payFine: (loanId: string) =>
+    request<LoanDto>(`/api/v1/library/loans/${loanId}/pay-fine`, { method: 'POST' }),
 };

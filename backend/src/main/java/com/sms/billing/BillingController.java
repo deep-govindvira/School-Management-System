@@ -323,6 +323,62 @@ public class BillingController {
         );
     }
 
+    @GetMapping("/billing/expenses")
+    @PreAuthorize("hasAuthority('FINANCIAL_REPORTS_READ') or hasAuthority('EXPENSES_MANAGE')")
+    public List<ExpenseDto> listExpenses() {
+        return jdbcTemplate.query(
+                """
+                SELECT e.id, e.category, e.description, e.amount_minor, e.currency, e.expense_date, u.full_name AS recorded_by_name
+                FROM expenses e
+                JOIN users u ON u.id = e.recorded_by
+                ORDER BY e.expense_date DESC
+                LIMIT 100
+                """,
+                (rs, rowNum) -> new ExpenseDto(
+                        UUID.fromString(rs.getString("id")),
+                        rs.getString("category"),
+                        rs.getString("description"),
+                        rs.getLong("amount_minor"),
+                        rs.getString("currency"),
+                        rs.getObject("expense_date", LocalDate.class),
+                        rs.getString("recorded_by_name")
+                )
+        );
+    }
+
+    @PostMapping("/billing/expenses")
+    @PreAuthorize("hasAuthority('EXPENSES_MANAGE')")
+    @Transactional
+    public ExpenseDto createExpense(@Valid @RequestBody CreateExpenseRequest req) {
+        UUID tenantId = TenantContext.requireTenantId();
+        var actor = TenantContext.currentActorOrNull();
+        UUID id = UUID.randomUUID();
+        jdbcTemplate.update(
+                """
+                INSERT INTO expenses (id, tenant_id, category, description, amount_minor, currency, expense_date, recorded_by)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                id, tenantId, req.category(), req.description(), req.amountMinor(), req.currency(), req.expenseDate(), actor.userId()
+        );
+        tenantLookupService.recordAudit("EXPENSE_RECORDED", "expense", id.toString(),
+                "{\"category\":\"" + req.category() + "\",\"amountMinor\":" + req.amountMinor() + "}");
+        return listExpenses().stream().filter(e -> e.id().equals(id)).findFirst().orElseThrow();
+    }
+
+    @GetMapping("/billing/financial-report")
+    @PreAuthorize("hasAuthority('FINANCIAL_REPORTS_READ')")
+    public FinancialReportDto getFinancialReport() {
+        Long totalInvoiced = jdbcTemplate.queryForObject("SELECT COALESCE(SUM(total_minor), 0) FROM invoices", Long.class);
+        Long totalCollected = jdbcTemplate.queryForObject("SELECT COALESCE(SUM(paid_minor), 0) FROM invoices", Long.class);
+        Long totalPending = jdbcTemplate.queryForObject("SELECT COALESCE(SUM(balance_minor), 0) FROM invoices", Long.class);
+        Long totalExpenses = jdbcTemplate.queryForObject("SELECT COALESCE(SUM(amount_minor), 0) FROM expenses", Long.class);
+        long invoiced = totalInvoiced != null ? totalInvoiced : 0L;
+        long collected = totalCollected != null ? totalCollected : 0L;
+        long pending = totalPending != null ? totalPending : 0L;
+        long expenses = totalExpenses != null ? totalExpenses : 0L;
+        return new FinancialReportDto(invoiced, collected, pending, expenses, collected - expenses);
+    }
+
     private void applyPaymentToInvoiceAndLedger(
             UUID tenantId, UUID invoiceId, UUID paymentId, long amountMinor, String reference) {
         jdbcTemplate.update(
@@ -425,4 +481,10 @@ public class BillingController {
     public record PaymentResultDto(UUID paymentId, UUID invoiceId, long amountMinor, String status, String gatewayTxId) {}
     public record LedgerEntryDto(UUID id, String invoiceNo, String entryType, long amountMinor,
                                  String reference, OffsetDateTime postedAt) {}
+    public record ExpenseDto(UUID id, String category, String description, long amountMinor,
+                             String currency, LocalDate expenseDate, String recordedByName) {}
+    public record CreateExpenseRequest(@NotBlank String category, @NotBlank String description,
+                                       @Min(1) long amountMinor, @NotBlank String currency, @NotNull LocalDate expenseDate) {}
+    public record FinancialReportDto(long totalInvoicedMinor, long totalCollectedMinor, long totalPendingMinor,
+                                     long totalExpensesMinor, long netCashFlowMinor) {}
 }

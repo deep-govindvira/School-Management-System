@@ -2,11 +2,17 @@ package com.sms.platform;
 
 import com.sms.shared.tenant.TenantContext;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
+import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.*;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -18,10 +24,18 @@ public class PlatformController {
 
     private final TenantLookupService tenantLookupService;
     private final JdbcTemplate jdbcTemplate;
+    private final CognitoIdentityProviderClient cognitoClient;
 
-    public PlatformController(TenantLookupService tenantLookupService, JdbcTemplate jdbcTemplate) {
+    @Value("${sms.aws.cognito.user-pool-id}")
+    private String userPoolId;
+
+    public PlatformController(
+            TenantLookupService tenantLookupService,
+            JdbcTemplate jdbcTemplate,
+            CognitoIdentityProviderClient cognitoClient) {
         this.tenantLookupService = tenantLookupService;
         this.jdbcTemplate = jdbcTemplate;
+        this.cognitoClient = cognitoClient;
     }
 
     @GetMapping("/tenants/resolve")
@@ -33,14 +47,17 @@ public class PlatformController {
     @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
     public List<TenantLookupService.TenantSummary> listAllTenants() {
         return jdbcTemplate.query(
-                "SELECT id, slug, name, timezone, currency, status FROM tenants ORDER BY created_at DESC",
+                "SELECT id, slug, name, timezone, currency, status, subscription_plan, subscription_status, max_students FROM tenants WHERE slug <> 'platform' ORDER BY created_at DESC",
                 (rs, rowNum) -> new TenantLookupService.TenantSummary(
                         UUID.fromString(rs.getString("id")),
                         rs.getString("slug"),
                         rs.getString("name"),
                         rs.getString("timezone"),
                         rs.getString("currency"),
-                        rs.getString("status")
+                        rs.getString("status"),
+                        rs.getString("subscription_plan"),
+                        rs.getString("subscription_status"),
+                        rs.getInt("max_students")
                 )
         );
     }
@@ -103,6 +120,131 @@ public class PlatformController {
         tenantLookupService.recordAudit("TENANT_CREATED", "tenant", tenantId.toString(),
                 "{\"slug\":\"" + req.slug() + "\"}");
         return tenantLookupService.getTenantBySlug(req.slug());
+    }
+
+    @PutMapping("/platform/tenants/{tenantId}/subscription")
+    @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
+    @Transactional
+    public TenantLookupService.TenantSummary updateSubscription(
+            @PathVariable UUID tenantId,
+            @Valid @RequestBody UpdateSubscriptionRequest req) {
+        jdbcTemplate.update(
+                """
+                UPDATE tenants
+                SET subscription_plan = ?, subscription_status = ?, max_students = ?, updated_at = NOW()
+                WHERE id = ?
+                """,
+                req.subscriptionPlan(), req.subscriptionStatus(), req.maxStudents(), tenantId
+        );
+        tenantLookupService.recordAudit("SUBSCRIPTION_UPDATED", "tenant", tenantId.toString(),
+                "{\"plan\":\"" + req.subscriptionPlan() + "\",\"status\":\"" + req.subscriptionStatus() + "\"}");
+        String slug = jdbcTemplate.queryForObject("SELECT slug FROM tenants WHERE id = ?", String.class, tenantId);
+        return tenantLookupService.getTenantBySlug(slug);
+    }
+
+    @PostMapping("/platform/tenants/{tenantId}/school-admins")
+    @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
+    @Transactional
+    public java.util.Map<String, Object> provisionSchoolAdmin(
+            @PathVariable UUID tenantId,
+            @Valid @RequestBody CreateSchoolAdminRequest req) {
+        String cognitoSub = req.email();
+        try {
+            var created = cognitoClient.adminCreateUser(AdminCreateUserRequest.builder()
+                    .userPoolId(userPoolId)
+                    .username(req.email())
+                    .userAttributes(
+                            AttributeType.builder().name("email").value(req.email()).build(),
+                            AttributeType.builder().name("email_verified").value("true").build(),
+                            AttributeType.builder().name("custom:tenant_id").value(tenantId.toString()).build()
+                    )
+                    .messageAction(MessageActionType.SUPPRESS)
+                    .build());
+            cognitoClient.adminSetUserPassword(AdminSetUserPasswordRequest.builder()
+                    .userPoolId(userPoolId)
+                    .username(req.email())
+                    .password(req.password())
+                    .permanent(true)
+                    .build());
+            if (created.user() != null) {
+                cognitoSub = created.user().attributes().stream()
+                        .filter(a -> "sub".equals(a.name()))
+                        .map(AttributeType::value)
+                        .findFirst()
+                        .orElse(req.email());
+            }
+        } catch (UsernameExistsException ignored) {}
+
+        UUID userId = UUID.randomUUID();
+        String finalSub = cognitoSub;
+        try {
+            ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() -> {
+                UUID roleId = jdbcTemplate.queryForObject(
+                        "SELECT id FROM roles WHERE code = 'SCHOOL_ADMIN' LIMIT 1", UUID.class);
+                UUID campusId = jdbcTemplate.queryForObject(
+                        "SELECT id FROM campuses LIMIT 1", UUID.class);
+                jdbcTemplate.update(
+                        """
+                        INSERT INTO users (id, tenant_id, cognito_sub, email, full_name, status)
+                        VALUES (?, ?, ?, ?, ?, 'ACTIVE')
+                        """,
+                        userId, tenantId, finalSub, req.email(), req.fullName()
+                );
+                jdbcTemplate.update(
+                        """
+                        INSERT INTO user_role_assignments (id, tenant_id, user_id, role_id, campus_id)
+                        VALUES (?, ?, ?, ?, ?)
+                        """,
+                        UUID.randomUUID(), tenantId, userId, roleId, campusId
+                );
+                return null;
+            });
+        } catch (Throwable t) {
+            throw new IllegalStateException("Failed to create school admin", t);
+        }
+
+        tenantLookupService.recordAudit("SCHOOL_ADMIN_PROVISIONED", "user", userId.toString(),
+                "{\"email\":\"" + req.email() + "\"}");
+        return java.util.Map.of("userId", userId, "email", req.email(), "role", "SCHOOL_ADMIN");
+    }
+
+    @GetMapping("/platform/config")
+    @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
+    public List<PlatformConfigDto> listPlatformConfig() {
+        return jdbcTemplate.query(
+                "SELECT config_key, config_value FROM platform_configs ORDER BY config_key",
+                (rs, rowNum) -> new PlatformConfigDto(rs.getString("config_key"), rs.getString("config_value"))
+        );
+    }
+
+    @PutMapping("/platform/config/{key}")
+    @PreAuthorize("hasAuthority('PLATFORM_ADMIN')")
+    @Transactional
+    public PlatformConfigDto upsertPlatformConfig(@PathVariable String key, @Valid @RequestBody UpdateConfigRequest req) {
+        jdbcTemplate.update(
+                """
+                INSERT INTO platform_configs (config_key, config_value, updated_at)
+                VALUES (?, ?, NOW())
+                ON CONFLICT (config_key) DO UPDATE SET config_value = EXCLUDED.config_value, updated_at = NOW()
+                """,
+                key, req.value()
+        );
+        tenantLookupService.recordAudit("PLATFORM_CONFIG_UPDATED", "platform_config", key, "{\"value\":\"" + req.value() + "\"}");
+        return new PlatformConfigDto(key, req.value());
+    }
+
+    @PutMapping("/platform/settings")
+    @PreAuthorize("hasAuthority('SCHOOL_SETUP_MANAGE') or hasAuthority('TENANT_MANAGE')")
+    @Transactional
+    public TenantLookupService.TenantSummary updateSchoolSettings(@Valid @RequestBody UpdateSchoolSettingsRequest req) {
+        UUID tenantId = TenantContext.requireTenantId();
+        jdbcTemplate.update(
+                "UPDATE tenants SET name = ?, timezone = ?, currency = ?, updated_at = NOW() WHERE id = ?",
+                req.name(), req.timezone(), req.currency(), tenantId
+        );
+        tenantLookupService.recordAudit("SCHOOL_SETTINGS_UPDATED", "tenant", tenantId.toString(),
+                "{\"name\":\"" + req.name() + "\",\"currency\":\"" + req.currency() + "\"}");
+        return tenantLookupService.getCurrentTenant();
     }
 
     @GetMapping("/platform/campuses")
@@ -178,6 +320,12 @@ public class PlatformController {
 
     public record CreateTenantRequest(@NotBlank String slug, @NotBlank String name,
                                       @NotBlank String timezone, @NotBlank String currency) {}
+    public record UpdateSubscriptionRequest(@NotBlank String subscriptionPlan, @NotBlank String subscriptionStatus,
+                                            @Min(10) int maxStudents) {}
+    public record CreateSchoolAdminRequest(@NotBlank @Email String email, @NotBlank String fullName, @NotBlank String password) {}
+    public record PlatformConfigDto(String key, String value) {}
+    public record UpdateConfigRequest(@NotBlank String value) {}
+    public record UpdateSchoolSettingsRequest(@NotBlank String name, @NotBlank String timezone, @NotBlank String currency) {}
     public record CampusDto(UUID id, String code, String name, String address, String timezone, boolean isActive) {}
     public record FeatureFlagDto(String flagKey, boolean enabled) {}
     public record UpdateFlagRequest(boolean enabled) {}

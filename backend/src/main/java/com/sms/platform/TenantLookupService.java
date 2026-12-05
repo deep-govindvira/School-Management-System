@@ -50,14 +50,17 @@ public class TenantLookupService {
 
     public TenantSummary getTenantBySlug(String slug) {
         List<TenantSummary> rows = jdbcTemplate.query(
-                "SELECT id, slug, name, timezone, currency, status FROM tenants WHERE slug = ?",
+                "SELECT id, slug, name, timezone, currency, status, subscription_plan, subscription_status, max_students FROM tenants WHERE slug = ?",
                 (rs, rowNum) -> new TenantSummary(
                         UUID.fromString(rs.getString("id")),
                         rs.getString("slug"),
                         rs.getString("name"),
                         rs.getString("timezone"),
                         rs.getString("currency"),
-                        rs.getString("status")
+                        rs.getString("status"),
+                        rs.getString("subscription_plan"),
+                        rs.getString("subscription_status"),
+                        rs.getInt("max_students")
                 ),
                 slug
         );
@@ -70,14 +73,17 @@ public class TenantLookupService {
     public TenantSummary getCurrentTenant() {
         UUID tenantId = TenantContext.requireTenantId();
         return jdbcTemplate.queryForObject(
-                "SELECT id, slug, name, timezone, currency, status FROM tenants WHERE id = ?",
+                "SELECT id, slug, name, timezone, currency, status, subscription_plan, subscription_status, max_students FROM tenants WHERE id = ?",
                 (rs, rowNum) -> new TenantSummary(
                         UUID.fromString(rs.getString("id")),
                         rs.getString("slug"),
                         rs.getString("name"),
                         rs.getString("timezone"),
                         rs.getString("currency"),
-                        rs.getString("status")
+                        rs.getString("status"),
+                        rs.getString("subscription_plan"),
+                        rs.getString("subscription_status"),
+                        rs.getInt("max_students")
                 ),
                 tenantId
         );
@@ -102,5 +108,6 @@ public class TenantLookupService {
         );
     }
 
-    public record TenantSummary(UUID id, String slug, String name, String timezone, String currency, String status) {}
+    public record TenantSummary(UUID id, String slug, String name, String timezone, String currency, String status,
+                                String subscriptionPlan, String subscriptionStatus, int maxStudents) {}
 }

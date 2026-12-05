@@ -276,6 +276,124 @@ public class GradebookController {
                 : jdbcTemplate.query(sql, this::mapReportCard);
     }
 
+    @GetMapping("/my-scores")
+    @PreAuthorize("hasAuthority('GRADEBOOK_READ')")
+    public List<StudentScoreDetailDto> listMyScores() {
+        var actor = TenantContext.currentActorOrNull();
+        boolean isStaff = actor != null && (actor.hasRole("PRINCIPAL") || actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("TEACHER"));
+        if (actor != null && actor.hasRole("STUDENT") && !isStaff) {
+            return jdbcTemplate.query(
+                    """
+                    SELECT s.first_name || ' ' || s.last_name AS student_name,
+                           sub.name AS subject_name, a.title AS assessment_title,
+                           a.assessment_type, sc.marks_obtained, a.max_marks, sc.is_absent
+                    FROM assessment_scores sc
+                    JOIN assessments a ON a.id = sc.assessment_id
+                    JOIN section_subject_allocations ssa ON ssa.id = a.section_subject_id
+                    JOIN subjects sub ON sub.id = ssa.subject_id
+                    JOIN enrollments e ON e.id = sc.enrollment_id
+                    JOIN students s ON s.id = e.student_id
+                    WHERE s.user_id = ?
+                    ORDER BY a.created_at DESC
+                    """,
+                    this::mapMyScore, actor.userId()
+            );
+        }
+        return jdbcTemplate.query(
+                """
+                SELECT s.first_name || ' ' || s.last_name AS student_name,
+                       sub.name AS subject_name, a.title AS assessment_title,
+                       a.assessment_type, sc.marks_obtained, a.max_marks, sc.is_absent
+                FROM assessment_scores sc
+                JOIN assessments a ON a.id = sc.assessment_id
+                JOIN section_subject_allocations ssa ON ssa.id = a.section_subject_id
+                JOIN subjects sub ON sub.id = ssa.subject_id
+                JOIN enrollments e ON e.id = sc.enrollment_id
+                JOIN students s ON s.id = e.student_id
+                JOIN student_guardian_links sgl ON sgl.student_id = s.id
+                JOIN guardians g ON g.id = sgl.guardian_id
+                WHERE g.user_id = ?
+                ORDER BY a.created_at DESC
+                """,
+                this::mapMyScore, actor.userId()
+        );
+    }
+
+    @GetMapping("/performance")
+    @PreAuthorize("hasAuthority('GRADEBOOK_WRITE') or hasAuthority('SCHOOL_REPORTS_READ')")
+    public List<StudentPerformanceDto> getStudentPerformance(@RequestParam(required = false) UUID sectionId) {
+        String filter = sectionId != null ? "AND e.section_id = ?" : "";
+        String sql = """
+                SELECT e.id AS enrollment_id, s.admission_no,
+                       s.first_name || ' ' || s.last_name AS student_name,
+                       sec.name AS section_name,
+                       COALESCE(ROUND(100.0 * SUM(CASE WHEN ar.status = 'PRESENT' THEN 1 ELSE 0 END) / NULLIF(COUNT(DISTINCT ar.id), 0), 1), 0) AS attendance_pct,
+                       COALESCE(ROUND(100.0 * SUM(sc.marks_obtained) / NULLIF(SUM(CASE WHEN sc.id IS NOT NULL AND NOT sc.is_absent THEN a.max_marks ELSE 0 END), 0), 1), 0) AS avg_score_pct
+                FROM enrollments e
+                JOIN students s ON s.id = e.student_id
+                JOIN sections sec ON sec.id = e.section_id
+                LEFT JOIN attendance_records ar ON ar.enrollment_id = e.id
+                LEFT JOIN assessment_scores sc ON sc.enrollment_id = e.id
+                LEFT JOIN assessments a ON a.id = sc.assessment_id
+                WHERE e.status = 'ENROLLED' %s
+                GROUP BY e.id, s.admission_no, s.first_name, s.last_name, sec.name
+                ORDER BY sec.name, s.first_name
+                """.formatted(filter);
+        return sectionId != null
+                ? jdbcTemplate.query(sql, this::mapPerformance, sectionId)
+                : jdbcTemplate.query(sql, this::mapPerformance);
+    }
+
+    @GetMapping("/school-summary")
+    @PreAuthorize("hasAuthority('SCHOOL_REPORTS_READ')")
+    public SchoolSummaryReportDto getSchoolSummaryReport() {
+        Integer totalStudents = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM students WHERE status = 'ACTIVE'", Integer.class);
+        Integer totalTeachers = jdbcTemplate.queryForObject(
+                "SELECT COUNT(DISTINCT ura.user_id) FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id WHERE r.code = 'TEACHER'",
+                Integer.class);
+        Integer pendingLeaves = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM leave_requests WHERE status = 'PENDING'", Integer.class);
+        BigDecimal avgAttendance = jdbcTemplate.queryForObject(
+                "SELECT COALESCE(ROUND(100.0 * SUM(CASE WHEN status = 'PRESENT' THEN 1 ELSE 0 END) / NULLIF(COUNT(*), 0), 1), 0) FROM attendance_records",
+                BigDecimal.class);
+        BigDecimal avgMarks = jdbcTemplate.queryForObject(
+                """
+                SELECT COALESCE(ROUND(100.0 * SUM(sc.marks_obtained) / NULLIF(SUM(a.max_marks), 0), 1), 0)
+                FROM assessment_scores sc JOIN assessments a ON a.id = sc.assessment_id
+                WHERE NOT sc.is_absent
+                """,
+                BigDecimal.class);
+        return new SchoolSummaryReportDto(
+                totalStudents != null ? totalStudents : 0,
+                totalTeachers != null ? totalTeachers : 0,
+                pendingLeaves != null ? pendingLeaves : 0,
+                avgAttendance != null ? avgAttendance : BigDecimal.ZERO,
+                avgMarks != null ? avgMarks : BigDecimal.ZERO
+        );
+    }
+
+    private StudentScoreDetailDto mapMyScore(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        return new StudentScoreDetailDto(
+                rs.getString("student_name"),
+                rs.getString("subject_name"),
+                rs.getString("assessment_title"),
+                rs.getString("assessment_type"),
+                rs.getBigDecimal("marks_obtained"),
+                rs.getBigDecimal("max_marks"),
+                rs.getBoolean("is_absent")
+        );
+    }
+
+    private StudentPerformanceDto mapPerformance(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
+        return new StudentPerformanceDto(
+                UUID.fromString(rs.getString("enrollment_id")),
+                rs.getString("admission_no"),
+                rs.getString("student_name"),
+                rs.getString("section_name"),
+                rs.getBigDecimal("attendance_pct"),
+                rs.getBigDecimal("avg_score_pct")
+        );
+    }
+
     private ReportCardDto mapReportCard(java.sql.ResultSet rs, int rowNum) throws java.sql.SQLException {
         String key = rs.getString("s3_object_key");
         String downloadUrl = null;
@@ -315,4 +433,10 @@ public class GradebookController {
     public record ReportCardDto(UUID id, UUID enrollmentId, String studentName, String termName,
                                 BigDecimal percentage, BigDecimal gpa, String letterGrade,
                                 String status, String downloadUrl, OffsetDateTime publishedAt) {}
+    public record StudentScoreDetailDto(String studentName, String subjectName, String assessmentTitle,
+                                        String assessmentType, BigDecimal marksObtained, BigDecimal maxMarks, boolean isAbsent) {}
+    public record StudentPerformanceDto(UUID enrollmentId, String admissionNo, String studentName,
+                                        String sectionName, BigDecimal attendancePct, BigDecimal avgScorePct) {}
+    public record SchoolSummaryReportDto(int totalStudents, int totalTeachers, int pendingLeaveApprovals,
+                                         BigDecimal overallAttendancePct, BigDecimal overallMarksPct) {}
 }

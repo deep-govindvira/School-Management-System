@@ -73,7 +73,7 @@ public class LibraryController {
                 ? """
                   SELECT l.id, l.book_id, b.title AS book_title, l.student_id,
                          s.first_name || ' ' || s.last_name AS student_name,
-                         l.issued_at, l.due_date, l.returned_at, l.status
+                         l.issued_at, l.due_date, l.returned_at, l.status, l.fine_minor, l.fine_paid
                   FROM library_loans l
                   JOIN library_books b ON b.id = l.book_id
                   JOIN students s ON s.id = l.student_id
@@ -83,7 +83,7 @@ public class LibraryController {
                 : """
                   SELECT l.id, l.book_id, b.title AS book_title, l.student_id,
                          s.first_name || ' ' || s.last_name AS student_name,
-                         l.issued_at, l.due_date, l.returned_at, l.status
+                         l.issued_at, l.due_date, l.returned_at, l.status, l.fine_minor, l.fine_paid
                   FROM library_loans l
                   JOIN library_books b ON b.id = l.book_id
                   JOIN students s ON s.id = l.student_id
@@ -123,23 +123,65 @@ public class LibraryController {
     @PreAuthorize("hasAuthority('LIBRARY_MANAGE')")
     @Transactional
     public LoanDto returnBook(@PathVariable UUID loanId) {
-        List<UUID> bookIds = jdbcTemplate.query(
-                "SELECT book_id FROM library_loans WHERE id = ? AND status = 'ISSUED'",
-                (rs, rowNum) -> UUID.fromString(rs.getString("book_id")),
+        var rows = jdbcTemplate.queryForList(
+                "SELECT book_id, due_date FROM library_loans WHERE id = ? AND status = 'ISSUED'",
                 loanId
         );
-        if (bookIds.isEmpty()) {
+        if (rows.isEmpty()) {
             throw new DomainNotFoundException("Active loan not found");
         }
+        UUID bookId = UUID.fromString(String.valueOf(rows.getFirst().get("book_id")));
+        LocalDate dueDate = ((java.sql.Date) rows.getFirst().get("due_date")).toLocalDate();
+        long overdueDays = Math.max(0, java.time.temporal.ChronoUnit.DAYS.between(dueDate, LocalDate.now()));
+        long fineMinor = overdueDays * 100L;
+
         jdbcTemplate.update(
-                "UPDATE library_loans SET status = 'RETURNED', returned_at = CURRENT_DATE WHERE id = ?",
-                loanId
+                """
+                UPDATE library_loans
+                SET status = 'RETURNED', returned_at = CURRENT_DATE,
+                    fine_minor = GREATEST(fine_minor, ?),
+                    fine_paid = CASE WHEN GREATEST(fine_minor, ?) = 0 THEN TRUE ELSE fine_paid END
+                WHERE id = ?
+                """,
+                fineMinor, fineMinor, loanId
         );
         jdbcTemplate.update(
                 "UPDATE library_books SET available_copies = available_copies + 1 WHERE id = ?",
-                bookIds.getFirst()
+                bookId
         );
-        tenantLookupService.recordAudit("BOOK_RETURNED", "library_loan", loanId.toString(), "{}");
+        tenantLookupService.recordAudit("BOOK_RETURNED", "library_loan", loanId.toString(),
+                "{\"fineMinor\":" + fineMinor + "}");
+        return listLoans().stream().filter(l -> l.id().equals(loanId)).findFirst().orElseThrow();
+    }
+
+    @PostMapping("/loans/{loanId}/assess-fine")
+    @PreAuthorize("hasAuthority('LIBRARY_MANAGE')")
+    @Transactional
+    public LoanDto assessFine(@PathVariable UUID loanId, @Valid @RequestBody AssessFineRequest req) {
+        int updated = jdbcTemplate.update(
+                "UPDATE library_loans SET fine_minor = ?, fine_paid = FALSE WHERE id = ?",
+                req.fineMinor(), loanId
+        );
+        if (updated == 0) {
+            throw new DomainNotFoundException("Loan not found");
+        }
+        tenantLookupService.recordAudit("LIBRARY_FINE_ASSESSED", "library_loan", loanId.toString(),
+                "{\"fineMinor\":" + req.fineMinor() + "}");
+        return listLoans().stream().filter(l -> l.id().equals(loanId)).findFirst().orElseThrow();
+    }
+
+    @PostMapping("/loans/{loanId}/pay-fine")
+    @PreAuthorize("hasAuthority('LIBRARY_MANAGE')")
+    @Transactional
+    public LoanDto payFine(@PathVariable UUID loanId) {
+        int updated = jdbcTemplate.update(
+                "UPDATE library_loans SET fine_paid = TRUE WHERE id = ?",
+                loanId
+        );
+        if (updated == 0) {
+            throw new DomainNotFoundException("Loan not found");
+        }
+        tenantLookupService.recordAudit("LIBRARY_FINE_PAID", "library_loan", loanId.toString(), "{}");
         return listLoans().stream().filter(l -> l.id().equals(loanId)).findFirst().orElseThrow();
     }
 
@@ -153,13 +195,17 @@ public class LibraryController {
                 rs.getObject("issued_at", LocalDate.class),
                 rs.getObject("due_date", LocalDate.class),
                 rs.getObject("returned_at", LocalDate.class),
-                rs.getString("status")
+                rs.getString("status"),
+                rs.getLong("fine_minor"),
+                rs.getBoolean("fine_paid")
         );
     }
 
     public record BookDto(UUID id, String isbn, String title, String author, int totalCopies, int availableCopies) {}
     public record CreateBookRequest(@NotBlank String isbn, @NotBlank String title, @NotBlank String author, @Min(1) int totalCopies) {}
     public record LoanDto(UUID id, UUID bookId, String bookTitle, UUID studentId, String studentName,
-                          LocalDate issuedAt, LocalDate dueDate, LocalDate returnedAt, String status) {}
+                          LocalDate issuedAt, LocalDate dueDate, LocalDate returnedAt, String status,
+                          long fineMinor, boolean finePaid) {}
     public record IssueBookRequest(@NotNull UUID bookId, @NotNull UUID studentId, @NotNull LocalDate dueDate) {}
+    public record AssessFineRequest(@Min(1) long fineMinor) {}
 }

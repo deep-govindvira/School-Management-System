@@ -5,6 +5,9 @@ export interface TenantSummary {
   timezone: string;
   currency: string;
   status: string;
+  subscriptionPlan: string;
+  subscriptionStatus: string;
+  maxStudents: number;
 }
 
 export interface LoginResponse {
@@ -214,4 +217,133 @@ export interface LoanDto {
   dueDate: string;
   returnedAt: string | null;
   status: string;
+  fineMinor: number;
+  finePaid: boolean;
+}
+
+export interface PlatformConfigDto {
+  key: string;
+  value: string;
+}
+
+export interface UserSummaryDto {
+  id: string;
+  email: string;
+  fullName: string;
+  phone: string | null;
+  status: string;
+  roles: string;
+}
+
+export interface SubjectDto {
+  id: string;
+  code: string;
+  name: string;
+  isElective: boolean;
+}
+
+export interface AllocationDto {
+  id: string;
+  sectionId: string;
+  sectionName: string;
+  subjectId: string;
+  subjectName: string;
+  teacherId: string;
+  teacherName: string;
+}
+
+export interface TimetableSlotDto {
+  id: string;
+  sectionId: string;
+  sectionName: string;
+  subjectName: string;
+  teacherName: string;
+  dayOfWeek: string;
+  periodNo: number;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+}
+
+export interface HomeworkDto {
+  id: string;
+  sectionSubjectId: string;
+  sectionName: string;
+  subjectName: string;
+  title: string;
+  description: string;
+  dueDate: string;
+  assignedBy: string;
+}
+
+export interface LeaveRequestDto {
+  id: string;
+  enrollmentId: string;
+  studentName: string;
+  startDate: string;
+  endDate: string;
+  reason: string;
+  status: string;
+}
+
+export interface MyAttendanceDto {
+  sessionDate: string;
+  sectionName: string;
+  studentName: string;
+  status: string;
+  remarks: string | null;
+}
+
+export interface StudentScoreDetailDto {
+  studentName: string;
+  subjectName: string;
+  assessmentTitle: string;
+  assessmentType: string;
+  marksObtained: number | null;
+  maxMarks: number;
+  isAbsent: boolean;
+}
+
+export interface StudentPerformanceDto {
+  enrollmentId: string;
+  admissionNo: string;
+  studentName: string;
+  sectionName: string;
+  attendancePct: number;
+  avgScorePct: number;
+}
+
+export interface SchoolSummaryReportDto {
+  totalStudents: number;
+  totalTeachers: number;
+  pendingLeaveApprovals: number;
+  overallAttendancePct: number;
+  overallMarksPct: number;
+}
+
+export interface ExpenseDto {
+  id: string;
+  category: string;
+  description: string;
+  amountMinor: number;
+  currency: string;
+  expenseDate: string;
+  recordedByName: string;
+}
+
+export interface FinancialReportDto {
+  totalInvoicedMinor: number;
+  totalCollectedMinor: number;
+  totalPendingMinor: number;
+  totalExpensesMinor: number;
+  netCashFlowMinor: number;
+}
+
+export interface CampusDto {
+  id: string;
+  code: string;
+  name: string;
+  address: string | null;
+  timezone: string;
+  isActive: boolean;
 }
