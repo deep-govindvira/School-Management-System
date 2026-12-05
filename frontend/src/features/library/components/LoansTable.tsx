@@ -15,56 +15,60 @@ interface LoansTableProps {
 export function LoansTable({ loans, canManage, onReturn, onAssessFine, onPayFine }: LoansTableProps) {
   return (
     <Card title="Book Loans & Fines">
-      <table>
-        <thead>
-          <tr>
-            <th>Book</th>
-            <th>Student</th>
-            <th>Issued</th>
-            <th>Due</th>
-            <th>Status</th>
-            <th>Fine</th>
-            <th>Actions</th>
-          </tr>
-        </thead>
-        <tbody>
-          {loans.map((l) => (
-            <tr key={l.id}>
-              <td><strong>{l.bookTitle}</strong></td>
-              <td>{l.studentName}</td>
-              <td>{l.issuedAt}</td>
-              <td>{l.dueDate}</td>
-              <td><Badge tone={l.status === 'RETURNED' ? 'green' : 'amber'}>{l.status}</Badge></td>
-              <td>
-                {l.fineMinor > 0 ? (
-                  <Badge tone={l.finePaid ? 'green' : 'red'}>
-                    {formatCurrencyMinor(l.fineMinor)} {l.finePaid ? '(Paid)' : '(Unpaid)'}
-                  </Badge>
-                ) : (
-                  '$0.00'
-                )}
-              </td>
-              <td style={{ display: 'flex', gap: 6 }}>
-                {canManage && l.status === 'ISSUED' && (
-                  <Button size="sm" onClick={() => void onReturn(l.id)}>
-                    Mark Returned
-                  </Button>
-                )}
-                {canManage && l.fineMinor === 0 && (
-                  <Button size="sm" onClick={() => void onAssessFine(l.id)}>
-                    Assess $5 Fine
-                  </Button>
-                )}
-                {canManage && l.fineMinor > 0 && !l.finePaid && (
-                  <Button size="sm" variant="primary" onClick={() => void onPayFine(l.id)}>
-                    Mark Fine Paid
-                  </Button>
-                )}
-              </td>
+      <div className="table-responsive">
+        <table className="table table-hover align-middle mb-0">
+          <thead className="table-light">
+            <tr>
+              <th>Book</th>
+              <th>Student</th>
+              <th>Issued</th>
+              <th>Due</th>
+              <th>Status</th>
+              <th>Fine</th>
+              <th>Actions</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {loans.map((l) => (
+              <tr key={l.id}>
+                <td><strong>{l.bookTitle}</strong></td>
+                <td>{l.studentName}</td>
+                <td>{l.issuedAt}</td>
+                <td>{l.dueDate}</td>
+                <td><Badge tone={l.status === 'RETURNED' ? 'green' : 'amber'}>{l.status}</Badge></td>
+                <td>
+                  {l.fineMinor > 0 ? (
+                    <Badge tone={l.finePaid ? 'green' : 'red'}>
+                      {formatCurrencyMinor(l.fineMinor)} {l.finePaid ? '(Paid)' : '(Unpaid)'}
+                    </Badge>
+                  ) : (
+                    '$0.00'
+                  )}
+                </td>
+                <td>
+                  <div className="d-flex flex-wrap gap-2">
+                    {canManage && l.status === 'ISSUED' && (
+                      <Button size="sm" onClick={() => void onReturn(l.id)}>
+                        Mark Returned
+                      </Button>
+                    )}
+                    {canManage && l.fineMinor === 0 && (
+                      <Button size="sm" onClick={() => void onAssessFine(l.id)}>
+                        Assess $5 Fine
+                      </Button>
+                    )}
+                    {canManage && l.fineMinor > 0 && !l.finePaid && (
+                      <Button size="sm" variant="primary" onClick={() => void onPayFine(l.id)}>
+                        Mark Fine Paid
+                      </Button>
+                    )}
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

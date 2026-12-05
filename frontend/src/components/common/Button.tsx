@@ -15,8 +15,9 @@ export function Button({
 }: ButtonProps) {
   const classes = [
     'btn',
-    variant === 'primary' ? 'btn-primary' : '',
+    variant === 'primary' ? 'btn-primary' : 'btn-outline-secondary',
     size === 'sm' ? 'btn-sm' : '',
+    'd-inline-flex align-items-center gap-1',
     className,
   ]
     .filter(Boolean)

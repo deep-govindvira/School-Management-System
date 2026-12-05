@@ -25,7 +25,7 @@ export function ExpenseForm({ onAddExpense }: ExpenseFormProps) {
     <Card title="Record Expense">
       <form onSubmit={handleSubmit}>
         <div className="form-grid">
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select className="form-select" value={category} onChange={(e) => setCategory(e.target.value)}>
             {EXPENSE_CATEGORIES.map((c) => (
               <option key={c} value={c}>{c}</option>
             ))}

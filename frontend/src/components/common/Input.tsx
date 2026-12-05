@@ -4,14 +4,15 @@ interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: ReactNode;
 }
 
-export function Input({ label, ...rest }: InputProps) {
+export function Input({ label, className = '', ...rest }: InputProps) {
+  const controlClass = ['form-control', className].filter(Boolean).join(' ');
   if (!label) {
-    return <input {...rest} />;
+    return <input className={controlClass} {...rest} />;
   }
   return (
-    <label>
-      <div style={{ fontSize: '0.82rem', fontWeight: 600, marginBottom: 4 }}>{label}</div>
-      <input {...rest} />
-    </label>
+    <div>
+      <label className="form-label fw-semibold small mb-1">{label}</label>
+      <input className={controlClass} {...rest} />
+    </div>
   );
 }

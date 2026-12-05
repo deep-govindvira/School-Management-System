@@ -74,11 +74,11 @@ export function SchoolSetupView() {
       </Card>
 
       <Card title={`Users & Roles (${users.length})`}>
-        <form onSubmit={handleCreateUser} style={{ marginBottom: 14 }}>
+        <form onSubmit={handleCreateUser} className="mb-3">
           <div className="form-grid">
             <Input type="email" placeholder="Email" value={uEmail} onChange={(e) => setUEmail(e.target.value)} required />
             <Input placeholder="Full Name" value={uName} onChange={(e) => setUName(e.target.value)} required />
-            <select value={uRole} onChange={(e) => setURole(e.target.value)}>
+            <select className="form-select" value={uRole} onChange={(e) => setURole(e.target.value)}>
               {SCHOOL_ROLES.map((r) => (
                 <option key={r} value={r}>{r}</option>
               ))}
@@ -87,30 +87,32 @@ export function SchoolSetupView() {
           </div>
           <Button variant="primary" type="submit">Create User</Button>
         </form>
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Email</th>
-              <th>Role(s)</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id}>
-                <td><strong>{u.fullName}</strong></td>
-                <td>{u.email}</td>
-                <td><Badge tone="blue">{u.roles}</Badge></td>
-                <td><Badge tone="green">{u.status}</Badge></td>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Role(s)</th>
+                <th>Status</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {users.map((u) => (
+                <tr key={u.id}>
+                  <td><strong>{u.fullName}</strong></td>
+                  <td>{u.email}</td>
+                  <td><Badge tone="blue">{u.roles}</Badge></td>
+                  <td><Badge tone="green">{u.status}</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <Card title="Academic Years, Classes & Subjects">
-        <div className="form-grid" style={{ marginBottom: 14 }}>
+        <div className="form-grid mb-3">
           <form
             onSubmit={async (e) => {
               e.preventDefault();
@@ -120,7 +122,7 @@ export function SchoolSetupView() {
               await refreshCore();
             }}
           >
-            <Input placeholder="Year Name" value={yrName} onChange={(e) => setYrName(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Input placeholder="Year Name" value={yrName} onChange={(e) => setYrName(e.target.value)} required className="mb-2" />
             <Button size="sm" type="submit">Add Academic Year</Button>
           </form>
 
@@ -134,7 +136,7 @@ export function SchoolSetupView() {
               await refreshCore();
             }}
           >
-            <Input placeholder="Class / Section (e.g. 10-B)" value={secName} onChange={(e) => setSecName(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Input placeholder="Class / Section (e.g. 10-B)" value={secName} onChange={(e) => setSecName(e.target.value)} required className="mb-2" />
             <Button size="sm" type="submit">Add Class Section</Button>
           </form>
 
@@ -148,46 +150,48 @@ export function SchoolSetupView() {
               await reload();
             }}
           >
-            <Input placeholder="Subject Code (e.g. ENG10)" value={subCode} onChange={(e) => setSubCode(e.target.value)} required style={{ marginBottom: 6 }} />
-            <Input placeholder="Subject Name" value={subName} onChange={(e) => setSubName(e.target.value)} required style={{ marginBottom: 6 }} />
+            <Input placeholder="Subject Code (e.g. ENG10)" value={subCode} onChange={(e) => setSubCode(e.target.value)} required className="mb-2" />
+            <Input placeholder="Subject Name" value={subName} onChange={(e) => setSubName(e.target.value)} required className="mb-2" />
             <Button size="sm" type="submit">Add Subject</Button>
           </form>
         </div>
 
-        <table>
-          <thead>
-            <tr>
-              <th>Academic Year</th>
-              <th>Dates</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {years.map((y) => (
-              <tr key={y.id}>
-                <td><strong>{y.name}</strong></td>
-                <td>{y.startDate} → {y.endDate}</td>
-                <td><Badge tone={y.status === 'ACTIVE' ? 'green' : 'default'}>{y.status}</Badge></td>
-                <td>
-                  {y.status !== 'ACTIVE' && (
-                    <Button
-                      size="sm"
-                      onClick={async () => {
-                        await academicService.activateAcademicYear(y.id);
-                        await refreshCore();
-                      }}
-                    >
-                      Activate
-                    </Button>
-                  )}
-                </td>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Academic Year</th>
+                <th>Dates</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {years.map((y) => (
+                <tr key={y.id}>
+                  <td><strong>{y.name}</strong></td>
+                  <td>{y.startDate} → {y.endDate}</td>
+                  <td><Badge tone={y.status === 'ACTIVE' ? 'green' : 'default'}>{y.status}</Badge></td>
+                  <td>
+                    {y.status !== 'ACTIVE' && (
+                      <Button
+                        size="sm"
+                        onClick={async () => {
+                          await academicService.activateAcademicYear(y.id);
+                          await refreshCore();
+                        }}
+                      >
+                        Activate
+                      </Button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
-        <div style={{ marginTop: 14, fontSize: '0.85rem', color: 'var(--muted)' }}>
+        <div className="mt-3 small text-secondary">
           Classes: {sections.map((s) => s.name).join(', ')} · Subjects: {subjects.map((s) => `${s.code} (${s.name})`).join(', ')} · Teacher Allocations: {allocations.length}
         </div>
       </Card>

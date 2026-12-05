@@ -56,7 +56,7 @@ export function AppRoutes() {
   return (
     <ProtectedRoute>
       {me && (
-        <div className="layout">
+        <div className="app-layout">
           <Sidebar
             me={me}
             activeTab={activeTab}
@@ -65,8 +65,8 @@ export function AppRoutes() {
             onLogout={logout}
           />
 
-          <div className="main-shell">
-            <main className="main">
+          <div className="app-main-shell">
+            <main className="app-main p-4">
               <Header
                 activeTab={activeTab}
                 activeYearName={years[0]?.name}

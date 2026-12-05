@@ -40,118 +40,124 @@ export function PrincipalApprovalsView({ terms, onRefreshCore }: PrincipalApprov
     <>
       {summary && (
         <div className="kpi-grid">
-          <div className="kpi-card"><div className="kpi-label">Active Students</div><div className="kpi-value">{summary.totalStudents}</div></div>
-          <div className="kpi-card"><div className="kpi-label">Teachers</div><div className="kpi-value">{summary.totalTeachers}</div></div>
-          <div className="kpi-card"><div className="kpi-label">Overall Attendance</div><div className="kpi-value">{summary.overallAttendancePct}%</div></div>
-          <div className="kpi-card"><div className="kpi-label">Average Assessment Score</div><div className="kpi-value">{summary.overallMarksPct}%</div></div>
+          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Active Students</div><div className="fs-3 fw-bold">{summary.totalStudents}</div></div></div>
+          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Teachers</div><div className="fs-3 fw-bold">{summary.totalTeachers}</div></div></div>
+          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Overall Attendance</div><div className="fs-3 fw-bold">{summary.overallAttendancePct}%</div></div></div>
+          <div className="card shadow-sm border-0"><div className="card-body"><div className="text-secondary small mb-1">Average Assessment Score</div><div className="fs-3 fw-bold">{summary.overallMarksPct}%</div></div></div>
         </div>
       )}
 
       <Card title="Leave Approvals">
-        <table>
-          <thead>
-            <tr>
-              <th>Student</th>
-              <th>Dates</th>
-              <th>Reason</th>
-              <th>Status</th>
-              <th>Decision</th>
-            </tr>
-          </thead>
-          <tbody>
-            {leaves.map((lv) => (
-              <tr key={lv.id}>
-                <td><strong>{lv.studentName}</strong></td>
-                <td>{lv.startDate} → {lv.endDate}</td>
-                <td>{lv.reason}</td>
-                <td>
-                  <Badge tone={lv.status === 'APPROVED' ? 'green' : lv.status === 'REJECTED' ? 'red' : 'amber'}>
-                    {lv.status}
-                  </Badge>
-                </td>
-                <td style={{ display: 'flex', gap: 6 }}>
-                  {lv.status === 'PENDING' && (
-                    <>
-                      <Button
-                        size="sm"
-                        variant="primary"
-                        onClick={async () => {
-                          await attendanceService.decideLeaveRequest(lv.id, 'APPROVED');
-                          notify('success', 'Leave approved');
-                          await load();
-                        }}
-                      >
-                        Approve
-                      </Button>
-                      <Button
-                        size="sm"
-                        onClick={async () => {
-                          await attendanceService.decideLeaveRequest(lv.id, 'REJECTED');
-                          notify('success', 'Leave rejected');
-                          await load();
-                        }}
-                      >
-                        Reject
-                      </Button>
-                    </>
-                  )}
-                </td>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Student</th>
+                <th>Dates</th>
+                <th>Reason</th>
+                <th>Status</th>
+                <th>Decision</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {leaves.map((lv) => (
+                <tr key={lv.id}>
+                  <td><strong>{lv.studentName}</strong></td>
+                  <td>{lv.startDate} → {lv.endDate}</td>
+                  <td>{lv.reason}</td>
+                  <td>
+                    <Badge tone={lv.status === 'APPROVED' ? 'green' : lv.status === 'REJECTED' ? 'red' : 'amber'}>
+                      {lv.status}
+                    </Badge>
+                  </td>
+                  <td>
+                    {lv.status === 'PENDING' && (
+                      <div className="d-flex gap-2">
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          onClick={async () => {
+                            await attendanceService.decideLeaveRequest(lv.id, 'APPROVED');
+                            notify('success', 'Leave approved');
+                            await load();
+                          }}
+                        >
+                          Approve
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={async () => {
+                            await attendanceService.decideLeaveRequest(lv.id, 'REJECTED');
+                            notify('success', 'Leave rejected');
+                            await load();
+                          }}
+                        >
+                          Reject
+                        </Button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <Card title="Term Academic Lock & Teacher Allocations">
-        <table style={{ marginBottom: 14 }}>
-          <thead>
-            <tr>
-              <th>Term</th>
-              <th>Dates</th>
-              <th>Status</th>
-              <th>Action</th>
-            </tr>
-          </thead>
-          <tbody>
-            {terms.map((t) => (
-              <tr key={t.id}>
-                <td><strong>{t.name}</strong></td>
-                <td>{t.startDate} → {t.endDate}</td>
-                <td><Badge tone={t.isLocked ? 'red' : 'green'}>{t.isLocked ? 'LOCKED' : 'OPEN'}</Badge></td>
-                <td>
-                  <Button
-                    size="sm"
-                    onClick={async () => {
-                      await academicService.toggleTermLock(t.id, !t.isLocked);
-                      notify('success', 'Term lock updated');
-                      await onRefreshCore();
-                    }}
-                  >
-                    {t.isLocked ? 'Unlock Term' : 'Lock Term'}
-                  </Button>
-                </td>
+        <div className="table-responsive mb-3">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Term</th>
+                <th>Dates</th>
+                <th>Status</th>
+                <th>Action</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
-        <table>
-          <thead>
-            <tr>
-              <th>Section</th>
-              <th>Subject</th>
-              <th>Assigned Teacher</th>
-            </tr>
-          </thead>
-          <tbody>
-            {allocations.map((a) => (
-              <tr key={a.id}>
-                <td>{a.sectionName}</td>
-                <td>{a.subjectName}</td>
-                <td><strong>{a.teacherName}</strong></td>
+            </thead>
+            <tbody>
+              {terms.map((t) => (
+                <tr key={t.id}>
+                  <td><strong>{t.name}</strong></td>
+                  <td>{t.startDate} → {t.endDate}</td>
+                  <td><Badge tone={t.isLocked ? 'red' : 'green'}>{t.isLocked ? 'LOCKED' : 'OPEN'}</Badge></td>
+                  <td>
+                    <Button
+                      size="sm"
+                      onClick={async () => {
+                        await academicService.toggleTermLock(t.id, !t.isLocked);
+                        notify('success', 'Term lock updated');
+                        await onRefreshCore();
+                      }}
+                    >
+                      {t.isLocked ? 'Unlock Term' : 'Lock Term'}
+                    </Button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Section</th>
+                <th>Subject</th>
+                <th>Assigned Teacher</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {allocations.map((a) => (
+                <tr key={a.id}>
+                  <td>{a.sectionName}</td>
+                  <td>{a.subjectName}</td>
+                  <td><strong>{a.teacherName}</strong></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </>
   );

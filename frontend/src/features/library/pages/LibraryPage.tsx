@@ -42,28 +42,30 @@ export function LibraryPage() {
       )}
 
       <Card title="Library Catalog">
-        <table>
-          <thead>
-            <tr>
-              <th>ISBN</th>
-              <th>Title</th>
-              <th>Author</th>
-              <th>Total</th>
-              <th>Available</th>
-            </tr>
-          </thead>
-          <tbody>
-            {books.map((b) => (
-              <tr key={b.id}>
-                <td>{b.isbn}</td>
-                <td><strong>{b.title}</strong></td>
-                <td>{b.author}</td>
-                <td>{b.totalCopies}</td>
-                <td><Badge tone={b.availableCopies > 0 ? 'green' : 'red'}>{b.availableCopies}</Badge></td>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>ISBN</th>
+                <th>Title</th>
+                <th>Author</th>
+                <th>Total</th>
+                <th>Available</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {books.map((b) => (
+                <tr key={b.id}>
+                  <td>{b.isbn}</td>
+                  <td><strong>{b.title}</strong></td>
+                  <td>{b.author}</td>
+                  <td>{b.totalCopies}</td>
+                  <td><Badge tone={b.availableCopies > 0 ? 'green' : 'red'}>{b.availableCopies}</Badge></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
 
       <LoansTable

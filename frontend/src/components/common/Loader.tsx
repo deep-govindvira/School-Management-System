@@ -4,8 +4,9 @@ interface LoaderProps {
 
 export function Loader({ message = 'Loading...' }: LoaderProps) {
   return (
-    <div style={{ padding: '16px 0', color: 'var(--muted)', fontSize: '0.9rem' }}>
-      {message}
+    <div className="d-flex align-items-center gap-2 py-3 text-secondary">
+      <div className="spinner-border spinner-border-sm text-primary" role="status" aria-hidden="true" />
+      <span>{message}</span>
     </div>
   );
 }

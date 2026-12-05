@@ -46,7 +46,7 @@ export function BookForms({
 
   return (
     <Card title="Add Book & Issue Loan">
-      <form onSubmit={handleAddBook} style={{ marginBottom: 16 }}>
+      <form onSubmit={handleAddBook} className="mb-3">
         <div className="form-grid">
           <Input placeholder="ISBN" value={isbn} onChange={(e) => setIsbn(e.target.value)} required />
           <Input placeholder="Title" value={title} onChange={(e) => setTitle(e.target.value)} required />
@@ -59,14 +59,14 @@ export function BookForms({
       {books.length > 0 && students.length > 0 && (
         <form onSubmit={handleIssueBook}>
           <div className="form-grid">
-            <select value={issueBookId} onChange={(e) => onChangeIssueBookId(e.target.value)}>
+            <select className="form-select" value={issueBookId} onChange={(e) => onChangeIssueBookId(e.target.value)}>
               {books.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.title} ({b.availableCopies} avail)
                 </option>
               ))}
             </select>
-            <select value={issueStudentId} onChange={(e) => onChangeIssueStudentId(e.target.value)}>
+            <select className="form-select" value={issueStudentId} onChange={(e) => onChangeIssueStudentId(e.target.value)}>
               {students.map((st) => (
                 <option key={st.id} value={st.id}>
                   {st.firstName} {st.lastName} ({st.admissionNo})

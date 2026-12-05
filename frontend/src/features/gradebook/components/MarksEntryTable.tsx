@@ -1,4 +1,3 @@
-import { FileText } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import type { AssessmentDto, ScoreRowDto } from '../types';
@@ -28,9 +27,9 @@ export function MarksEntryTable({
 }: MarksEntryTableProps) {
   return (
     <Card>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-        <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-          <select style={{ minWidth: 300 }} value={selectedAssessmentId} onChange={(e) => onSelectAssessment(e.target.value)}>
+      <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <div className="d-flex flex-wrap gap-2 align-items-center">
+          <select className="form-select" style={{ minWidth: 300, width: 'auto' }} value={selectedAssessmentId} onChange={(e) => onSelectAssessment(e.target.value)}>
             {assessments.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.sectionName} · {a.subjectName} — {a.title} (Max {a.maxMarks})
@@ -45,58 +44,61 @@ export function MarksEntryTable({
         </div>
         {canPublish && (
           <Button onClick={() => void onGenerateReportCards()}>
-            <FileText size={16} /> Generate Report Cards
+            <i className="bi bi-file-earmark-text" /> Generate Report Cards
           </Button>
         )}
       </div>
 
-      <table>
-        <thead>
-          <tr>
-            <th>Admission #</th>
-            <th>Student</th>
-            <th>Marks Obtained</th>
-            <th>Absent</th>
-          </tr>
-        </thead>
-        <tbody>
-          {scores.map((sc, idx) => (
-            <tr key={sc.enrollmentId}>
-              <td>{sc.admissionNo}</td>
-              <td><strong>{sc.studentName}</strong></td>
-              <td style={{ maxWidth: 140 }}>
-                <input
-                  type="number"
-                  step="0.5"
-                  disabled={!canWrite || sc.isAbsent}
-                  value={sc.marksObtained ?? ''}
-                  onChange={(e) => {
-                    const next = [...scores];
-                    next[idx] = {
-                      ...sc,
-                      marksObtained: e.target.value === '' ? null : Number(e.target.value),
-                    };
-                    onChangeScores(next);
-                  }}
-                />
-              </td>
-              <td>
-                <input
-                  type="checkbox"
-                  style={{ width: 'auto' }}
-                  disabled={!canWrite}
-                  checked={sc.isAbsent}
-                  onChange={(e) => {
-                    const next = [...scores];
-                    next[idx] = { ...sc, isAbsent: e.target.checked };
-                    onChangeScores(next);
-                  }}
-                />
-              </td>
+      <div className="table-responsive">
+        <table className="table table-hover align-middle mb-0">
+          <thead className="table-light">
+            <tr>
+              <th>Admission #</th>
+              <th>Student</th>
+              <th>Marks Obtained</th>
+              <th>Absent</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {scores.map((sc, idx) => (
+              <tr key={sc.enrollmentId}>
+                <td>{sc.admissionNo}</td>
+                <td><strong>{sc.studentName}</strong></td>
+                <td style={{ maxWidth: 140 }}>
+                  <input
+                    type="number"
+                    className="form-control form-control-sm"
+                    step="0.5"
+                    disabled={!canWrite || sc.isAbsent}
+                    value={sc.marksObtained ?? ''}
+                    onChange={(e) => {
+                      const next = [...scores];
+                      next[idx] = {
+                        ...sc,
+                        marksObtained: e.target.value === '' ? null : Number(e.target.value),
+                      };
+                      onChangeScores(next);
+                    }}
+                  />
+                </td>
+                <td>
+                  <input
+                    type="checkbox"
+                    className="form-check-input"
+                    disabled={!canWrite}
+                    checked={sc.isAbsent}
+                    onChange={(e) => {
+                      const next = [...scores];
+                      next[idx] = { ...sc, isAbsent: e.target.checked };
+                      onChangeScores(next);
+                    }}
+                  />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </Card>
   );
 }

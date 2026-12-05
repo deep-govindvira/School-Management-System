@@ -80,7 +80,7 @@ export function PlatformPage() {
       <Card title="Provision School Admin">
         <form onSubmit={handleProvisionAdmin}>
           <div className="form-grid">
-            <select value={adminTenantId} onChange={(e) => setAdminTenantId(e.target.value)}>
+            <select className="form-select" value={adminTenantId} onChange={(e) => setAdminTenantId(e.target.value)}>
               {tenants.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name} ({t.slug})
@@ -96,29 +96,31 @@ export function PlatformPage() {
       </Card>
 
       <Card title="Platform Configuration">
-        <form onSubmit={handleSaveConfig} style={{ marginBottom: 12 }}>
+        <form onSubmit={handleSaveConfig} className="mb-3">
           <div className="form-grid">
             <Input placeholder="Config Key" value={cfgKey} onChange={(e) => setCfgKey(e.target.value)} required />
             <Input placeholder="Config Value" value={cfgVal} onChange={(e) => setCfgVal(e.target.value)} required />
           </div>
           <Button size="sm" variant="primary" type="submit">Save Setting</Button>
         </form>
-        <table>
-          <thead>
-            <tr>
-              <th>Key</th>
-              <th>Value</th>
-            </tr>
-          </thead>
-          <tbody>
-            {configs.map((c) => (
-              <tr key={c.key}>
-                <td><strong>{c.key}</strong></td>
-                <td>{c.value}</td>
+        <div className="table-responsive">
+          <table className="table table-hover align-middle mb-0">
+            <thead className="table-light">
+              <tr>
+                <th>Key</th>
+                <th>Value</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {configs.map((c) => (
+                <tr key={c.key}>
+                  <td><strong>{c.key}</strong></td>
+                  <td>{c.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </Card>
     </>
   );

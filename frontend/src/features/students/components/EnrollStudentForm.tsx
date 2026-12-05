@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react';
-import { GraduationCap } from 'lucide-react';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
@@ -55,7 +54,7 @@ export function EnrollStudentForm({
     <Card
       title={
         <>
-          <GraduationCap size={18} style={{ verticalAlign: 'middle' }} /> Enroll New Student
+          <i className="bi bi-mortarboard me-2" /> Enroll New Student
         </>
       }
     >
@@ -70,7 +69,7 @@ export function EnrollStudentForm({
           <Input placeholder="First Name" value={firstName} onChange={(e) => setFirstName(e.target.value)} required />
           <Input placeholder="Last Name" value={lastName} onChange={(e) => setLastName(e.target.value)} required />
           <Input type="date" value={dateOfBirth} onChange={(e) => setDateOfBirth(e.target.value)} required />
-          <select value={selectedSectionId} onChange={(e) => onChangeSection(e.target.value)}>
+          <select className="form-select" value={selectedSectionId} onChange={(e) => onChangeSection(e.target.value)}>
             {sections.map((s) => (
               <option key={s.id} value={s.id}>
                 {s.gradeName} — {s.name}
@@ -85,6 +84,7 @@ export function EnrollStudentForm({
           />
           <input
             type="file"
+            className="form-control"
             onChange={(e) => setPhotoFile(e.target.files?.[0] ?? null)}
             title="Optional document upload"
           />

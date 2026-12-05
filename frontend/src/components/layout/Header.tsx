@@ -9,16 +9,16 @@ interface HeaderProps {
 
 export function Header({ activeTab, activeYearName, enabledFeatures }: HeaderProps) {
   return (
-    <div className="topbar">
+    <div className="d-flex justify-content-between align-items-center mb-4">
       <div>
-        <h1 style={{ margin: 0, fontSize: '1.35rem', textTransform: 'capitalize' }}>
+        <h2 className="h4 mb-0 fw-bold text-capitalize">
           {activeTab.replace('_', ' ')}
-        </h1>
-        <small style={{ color: 'var(--muted)' }}>
+        </h2>
+        <small className="text-secondary">
           Active Year: {activeYearName ?? 'N/A'}
         </small>
       </div>
-      <div style={{ display: 'flex', gap: 8 }}>
+      <div className="d-flex flex-wrap gap-2">
         {enabledFeatures.map((f) => (
           <Badge key={f} tone="blue">{f}</Badge>
         ))}

@@ -16,15 +16,17 @@ export function Modal({ open, title, onClose, children }: ModalProps) {
   if (!open) return null;
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal-panel" ref={panelRef}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h3 style={{ margin: 0 }}>{title}</h3>
-          <Button size="sm" type="button" onClick={onClose}>
-            Close
-          </Button>
+    <div className="modal d-block" tabIndex={-1} style={{ backgroundColor: 'rgba(15, 23, 42, 0.45)' }}>
+      <div className="modal-dialog modal-dialog-centered">
+        <div className="modal-content shadow" ref={panelRef}>
+          <div className="modal-header">
+            <h5 className="modal-title mb-0">{title}</h5>
+            <Button size="sm" type="button" onClick={onClose}>
+              <i className="bi bi-x-lg" />
+            </Button>
+          </div>
+          <div className="modal-body">{children}</div>
         </div>
-        {children}
       </div>
     </div>
   );

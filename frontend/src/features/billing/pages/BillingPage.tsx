@@ -38,59 +38,63 @@ export function BillingPage() {
 
       {hasPerm('FINANCIAL_REPORTS_READ') && expenses.length > 0 && (
         <Card title="School Expenses">
-          <table>
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Category</th>
-                <th>Description</th>
-                <th>Amount</th>
-                <th>Recorded By</th>
-              </tr>
-            </thead>
-            <tbody>
-              {expenses.map((ex) => (
-                <tr key={ex.id}>
-                  <td>{ex.expenseDate}</td>
-                  <td><Badge>{ex.category}</Badge></td>
-                  <td>{ex.description}</td>
-                  <td>{formatCurrencyMinor(ex.amountMinor, ex.currency)}</td>
-                  <td>{ex.recordedByName}</td>
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Description</th>
+                  <th>Amount</th>
+                  <th>Recorded By</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {expenses.map((ex) => (
+                  <tr key={ex.id}>
+                    <td>{ex.expenseDate}</td>
+                    <td><Badge>{ex.category}</Badge></td>
+                    <td>{ex.description}</td>
+                    <td>{formatCurrencyMinor(ex.amountMinor, ex.currency)}</td>
+                    <td>{ex.recordedByName}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
       {hasPerm('BILLING_MANAGE') && (
         <Card title="Fee Structures">
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Grade</th>
-                <th>Amount</th>
-                <th>Frequency</th>
-                <th>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {feeStructures.map((fs) => (
-                <tr key={fs.id}>
-                  <td><strong>{fs.name}</strong></td>
-                  <td>{fs.gradeName}</td>
-                  <td>{formatCurrencyMinor(fs.amountMinor, fs.currency)}</td>
-                  <td>{fs.frequency}</td>
-                  <td>
-                    <Button size="sm" variant="primary" onClick={() => void batchGenerateInvoices(fs.id).catch(notifyError)}>
-                      Batch Generate Invoices
-                    </Button>
-                  </td>
+          <div className="table-responsive">
+            <table className="table table-hover align-middle mb-0">
+              <thead className="table-light">
+                <tr>
+                  <th>Name</th>
+                  <th>Grade</th>
+                  <th>Amount</th>
+                  <th>Frequency</th>
+                  <th>Action</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {feeStructures.map((fs) => (
+                  <tr key={fs.id}>
+                    <td><strong>{fs.name}</strong></td>
+                    <td>{fs.gradeName}</td>
+                    <td>{formatCurrencyMinor(fs.amountMinor, fs.currency)}</td>
+                    <td>{fs.frequency}</td>
+                    <td>
+                      <Button size="sm" variant="primary" onClick={() => void batchGenerateInvoices(fs.id).catch(notifyError)}>
+                        Batch Generate Invoices
+                      </Button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </Card>
       )}
 
