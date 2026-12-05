@@ -22,6 +22,7 @@ import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeTy
 import software.amazon.awssdk.services.cognitoidentityprovider.model.MessageActionType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.UsernameExistsException;
 
+import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.UUID;
 
@@ -185,6 +186,22 @@ public class PlatformService {
         }
     }
 
+    public PlatformController.SchoolSummary updateSchoolStatus(UUID tenantId, String rawStatus) {
+        String nextStatus = normalizeStatus(rawStatus);
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
+        if ("platform".equals(tenant.getSlug())) {
+            throw new IllegalArgumentException("Cannot suspend platform control plane");
+        }
+
+        tenant.setStatus(nextStatus);
+        tenant.setUpdatedAt(OffsetDateTime.now());
+        tenantRepository.saveAndFlush(tenant);
+        tenantLookupService.evictTenantSlugCache(tenant.getSlug());
+        log.info("Updated school slug={} status={}", tenant.getSlug(), nextStatus);
+        return toSchoolSummary(tenant);
+    }
+
     public PlatformController.SchoolAdminSummary addSchoolAdmin(UUID tenantId, PlatformController.AddSchoolAdminRequest req) {
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
@@ -301,10 +318,7 @@ public class PlatformService {
     }
 
     public PlatformController.SchoolAdminSummary updateSchoolAdminStatus(UUID tenantId, UUID userId, String rawStatus) {
-        String nextStatus = rawStatus.trim().toUpperCase();
-        if (!"ACTIVE".equals(nextStatus) && !"SUSPENDED".equals(nextStatus)) {
-            throw new IllegalArgumentException("Status must be ACTIVE or SUSPENDED");
-        }
+        String nextStatus = normalizeStatus(rawStatus);
 
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
@@ -402,6 +416,14 @@ public class PlatformService {
         } catch (Exception ignored) {
             // best effort cleanup on DB rollback
         }
+    }
+
+    private static String normalizeStatus(String rawStatus) {
+        String normalized = rawStatus.trim().toUpperCase();
+        if (!"ACTIVE".equals(normalized) && !"SUSPENDED".equals(normalized)) {
+            throw new IllegalArgumentException("Status must be ACTIVE or SUSPENDED");
+        }
+        return normalized;
     }
 
     private static String formatRoleName(String code) {

@@ -10,21 +10,10 @@ import { usePlatform } from '../hooks/usePlatform';
 type PlatformTab = 'schools' | 'register' | 'add_admin';
 
 type PendingAction =
-  | {
-      action: 'remove' | 'suspend';
-      schoolId: string;
-      schoolName: string;
-      userId: string;
-      fullName: string;
-      email: string;
-    }
-  | {
-      action: 'delete_school';
-      schoolId: string;
-      schoolName: string;
-      schoolSlug: string;
-      adminCount: number;
-    };
+  | { action: 'remove'; schoolId: string; schoolName: string; userId: string; fullName: string; email: string }
+  | { action: 'suspend'; schoolId: string; schoolName: string; userId: string; fullName: string; email: string }
+  | { action: 'delete_school'; schoolId: string; schoolName: string; schoolSlug: string; adminCount: number }
+  | { action: 'suspend_school'; schoolId: string; schoolName: string; schoolSlug: string; adminCount: number };
 
 export function PlatformPage() {
   const { notifyError } = useWorkspace();
@@ -35,6 +24,7 @@ export function PlatformPage() {
     loading,
     registerSchool,
     deleteSchool,
+    setSchoolStatus,
     addSchoolAdmin,
     removeSchoolAdmin,
     setSchoolAdminStatus,
@@ -64,6 +54,8 @@ export function PlatformPage() {
     try {
       if (pendingAction.action === 'delete_school') {
         await deleteSchool(pendingAction.schoolId, pendingAction.schoolName);
+      } else if (pendingAction.action === 'suspend_school') {
+        await setSchoolStatus(pendingAction.schoolId, pendingAction.schoolName, 'SUSPENDED');
       } else if (pendingAction.action === 'remove') {
         await removeSchoolAdmin(pendingAction.schoolId, pendingAction.userId, pendingAction.email);
       } else {
@@ -177,14 +169,16 @@ export function PlatformPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {schools.map((school) => (
+                  {schools.map((school) => {
+                    const isSchoolActive = school.status === 'ACTIVE';
+                    return (
                     <tr key={school.id}>
                       <td><strong>{school.name}</strong></td>
                       <td><code>{school.slug}</code></td>
                       <td>
-                        <Badge tone="green">
-                          <i className="bi bi-check-circle-fill me-1" />
-                          {school.status}
+                        <Badge tone={isSchoolActive ? 'green' : 'amber'}>
+                          <i className={`bi ${isSchoolActive ? 'bi-check-circle-fill' : 'bi-pause-circle-fill'} me-1`} />
+                          {isSchoolActive ? 'Active' : 'Suspended'}
                         </Badge>
                       </td>
                       <td>
@@ -292,6 +286,33 @@ export function PlatformPage() {
                             <i className="bi bi-person-plus-fill" />
                             <span>Add Admin</span>
                           </Button>
+                          {isSchoolActive ? (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-warning d-inline-flex align-items-center gap-1"
+                              onClick={() =>
+                                setPendingAction({
+                                  action: 'suspend_school',
+                                  schoolId: school.id,
+                                  schoolName: school.name,
+                                  schoolSlug: school.slug,
+                                  adminCount: school.schoolAdmins.length,
+                                })
+                              }
+                            >
+                              <i className="bi bi-pause-circle" />
+                              <span>Suspend</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn btn-sm btn-outline-success d-inline-flex align-items-center gap-1"
+                              onClick={() => void setSchoolStatus(school.id, school.name, 'ACTIVE').catch(notifyError)}
+                            >
+                              <i className="bi bi-play-circle" />
+                              <span>Activate</span>
+                            </button>
+                          )}
                           <button
                             type="button"
                             className="btn btn-sm btn-outline-danger d-inline-flex align-items-center gap-1"
@@ -311,7 +332,8 @@ export function PlatformPage() {
                         </div>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -492,7 +514,7 @@ export function PlatformPage() {
                 <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="confirmAdminActionTitle">
                   <i
                     className={`bi ${
-                      pendingAction.action === 'suspend'
+                      pendingAction.action === 'suspend' || pendingAction.action === 'suspend_school'
                         ? 'bi-pause-circle-fill text-warning'
                         : 'bi-exclamation-triangle-fill text-danger'
                     }`}
@@ -500,9 +522,11 @@ export function PlatformPage() {
                   <span>
                     {pendingAction.action === 'delete_school'
                       ? 'Confirm School Deletion'
-                      : pendingAction.action === 'remove'
-                        ? 'Confirm School Admin Removal'
-                        : 'Confirm School Admin Suspension'}
+                      : pendingAction.action === 'suspend_school'
+                        ? 'Confirm School Suspension'
+                        : pendingAction.action === 'remove'
+                          ? 'Confirm School Admin Removal'
+                          : 'Confirm School Admin Suspension'}
                   </span>
                 </h5>
                 <button
@@ -514,15 +538,17 @@ export function PlatformPage() {
                 />
               </div>
               <div className="modal-body">
-                {pendingAction.action === 'delete_school' ? (
+                {pendingAction.action === 'delete_school' || pendingAction.action === 'suspend_school' ? (
                   <>
                     <p className="mb-2">
-                      Are you sure you want to delete <strong>{pendingAction.schoolName}</strong> (
-                      <code>{pendingAction.schoolSlug}</code>)?
+                      Are you sure you want to {pendingAction.action === 'delete_school' ? 'delete' : 'suspend'}{' '}
+                      <strong>{pendingAction.schoolName}</strong> (<code>{pendingAction.schoolSlug}</code>)?
                     </p>
                     <p className="text-body-secondary small mb-0">
                       <i className="bi bi-info-circle me-1" />
-                      This will permanently remove the school, its roles, and all {pendingAction.adminCount} School Admin account(s).
+                      {pendingAction.action === 'delete_school'
+                        ? `This will permanently remove the school, its roles, and all ${pendingAction.adminCount} School Admin account(s).`
+                        : 'Users in this school will not be able to sign in while the school is suspended. You can reactivate it anytime.'}
                     </p>
                   </>
                 ) : (
@@ -554,22 +580,32 @@ export function PlatformPage() {
                 <button
                   type="button"
                   className={`btn d-inline-flex align-items-center gap-1 ${
-                    pendingAction.action === 'suspend' ? 'btn-warning' : 'btn-danger'
+                    pendingAction.action === 'suspend' || pendingAction.action === 'suspend_school'
+                      ? 'btn-warning'
+                      : 'btn-danger'
                   }`}
                   disabled={submittingAction}
                   onClick={() => void handleConfirmAction()}
                 >
-                  <i className={`bi ${pendingAction.action === 'suspend' ? 'bi-pause-circle-fill' : 'bi-trash3-fill'}`} />
+                  <i
+                    className={`bi ${
+                      pendingAction.action === 'suspend' || pendingAction.action === 'suspend_school'
+                        ? 'bi-pause-circle-fill'
+                        : 'bi-trash3-fill'
+                    }`}
+                  />
                   <span>
                     {submittingAction
-                      ? pendingAction.action === 'suspend'
+                      ? pendingAction.action === 'suspend' || pendingAction.action === 'suspend_school'
                         ? 'Suspending...'
                         : 'Deleting...'
                       : pendingAction.action === 'delete_school'
                         ? 'Yes, Delete School'
-                        : pendingAction.action === 'remove'
-                          ? 'Yes, Remove Admin'
-                          : 'Yes, Suspend Admin'}
+                        : pendingAction.action === 'suspend_school'
+                          ? 'Yes, Suspend School'
+                          : pendingAction.action === 'remove'
+                            ? 'Yes, Remove Admin'
+                            : 'Yes, Suspend Admin'}
                   </span>
                 </button>
               </div>

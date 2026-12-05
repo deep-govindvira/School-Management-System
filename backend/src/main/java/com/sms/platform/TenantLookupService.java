@@ -69,6 +69,12 @@ public class TenantLookupService {
         }
     }
 
+    public boolean isActiveTenant(UUID tenantId) {
+        return tenantRepository.findById(tenantId)
+                .map(t -> "ACTIVE".equals(t.getStatus()))
+                .orElse(false);
+    }
+
     public static TenantSummary toSummary(Tenant t) {
         return new TenantSummary(t.getId(), t.getSlug(), t.getName(), t.getStatus());
     }

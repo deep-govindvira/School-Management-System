@@ -20,6 +20,12 @@ export const platformService = {
       method: 'DELETE',
     }),
 
+  updateSchoolStatus: (tenantId: string, status: 'ACTIVE' | 'SUSPENDED') =>
+    httpRequest<SchoolSummary>(`/api/v1/platform/schools/${tenantId}/status`, {
+      method: 'PUT',
+      body: JSON.stringify({ status }),
+    }),
+
   addSchoolAdmin: (tenantId: string, payload: AddSchoolAdminPayload) =>
     httpRequest<SchoolAdminSummary>(`/api/v1/platform/schools/${tenantId}/admins`, {
       method: 'POST',

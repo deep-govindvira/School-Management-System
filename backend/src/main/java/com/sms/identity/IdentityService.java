@@ -96,6 +96,10 @@ public class IdentityService {
 
     @Transactional
     public TenantContext.ActorPrincipal loadActorForJwt(UUID tenantId, Jwt jwt) {
+        if (!tenantLookupService.isActiveTenant(tenantId)) {
+            return null;
+        }
+
         String sub = jwt.getSubject();
         String email = jwt.getClaimAsString("email");
         if (!StringUtils.hasText(email)) {

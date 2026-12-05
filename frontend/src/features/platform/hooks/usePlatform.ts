@@ -37,6 +37,19 @@ export function usePlatform() {
     await load();
   };
 
+  const setSchoolStatus = async (
+    tenantId: string,
+    schoolName: string,
+    status: 'ACTIVE' | 'SUSPENDED'
+  ) => {
+    await platformService.updateSchoolStatus(tenantId, status);
+    notify(
+      'success',
+      status === 'SUSPENDED' ? `Suspended school "${schoolName}"` : `Activated school "${schoolName}"`
+    );
+    await load();
+  };
+
   const addSchoolAdmin = async (tenantId: string, payload: AddSchoolAdminPayload) => {
     await platformService.addSchoolAdmin(tenantId, payload);
     notify('success', `Added School Admin ${payload.email}`);
@@ -70,6 +83,7 @@ export function usePlatform() {
     loading,
     registerSchool,
     deleteSchool,
+    setSchoolStatus,
     addSchoolAdmin,
     removeSchoolAdmin,
     setSchoolAdminStatus,

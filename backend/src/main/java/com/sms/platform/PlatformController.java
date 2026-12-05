@@ -49,6 +49,14 @@ public class PlatformController {
         platformService.deleteSchool(tenantId);
     }
 
+    @PutMapping("/platform/schools/{tenantId}/status")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public SchoolSummary updateSchoolStatus(
+            @PathVariable UUID tenantId,
+            @Valid @RequestBody UpdateStatusRequest req) {
+        return platformService.updateSchoolStatus(tenantId, req.status());
+    }
+
     @PostMapping("/platform/schools/{tenantId}/admins")
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public SchoolAdminSummary addSchoolAdmin(
@@ -71,7 +79,7 @@ public class PlatformController {
     public SchoolAdminSummary updateSchoolAdminStatus(
             @PathVariable UUID tenantId,
             @PathVariable UUID userId,
-            @Valid @RequestBody UpdateSchoolAdminStatusRequest req) {
+            @Valid @RequestBody UpdateStatusRequest req) {
         return platformService.updateSchoolAdminStatus(tenantId, userId, req.status());
     }
 
@@ -89,7 +97,7 @@ public class PlatformController {
             @NotBlank String password
     ) {}
 
-    public record UpdateSchoolAdminStatusRequest(@NotBlank String status) {}
+    public record UpdateStatusRequest(@NotBlank String status) {}
 
     public record SchoolAdminSummary(UUID userId, String email, String fullName, String status) {}
 
