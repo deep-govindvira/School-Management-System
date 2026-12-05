@@ -210,6 +210,63 @@ public class PlatformService {
         }
     }
 
+    public void removeSchoolAdmin(UUID tenantId, UUID userId) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
+        if ("platform".equals(tenant.getSlug())) {
+            throw new IllegalArgumentException("Cannot remove users from platform control plane");
+        }
+
+        String cognitoEmailToDelete;
+        try {
+            cognitoEmailToDelete = ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+                    transactionTemplate.execute(status -> {
+                        List<User> admins = userRoleAssignmentRepository.findUsersByRoleCode("SCHOOL_ADMIN");
+                        User target = admins.stream()
+                                .filter(u -> u.getId().equals(userId))
+                                .findFirst()
+                                .orElseThrow(() -> new DomainNotFoundException("School Admin not found in this school"));
+
+                        long activeCount = admins.stream()
+                                .filter(u -> "ACTIVE".equals(u.getStatus()))
+                                .count();
+                        if ("ACTIVE".equals(target.getStatus()) && activeCount <= 1) {
+                            throw new DomainConflictException(
+                                    "Cannot remove the last School Admin. Every school must have at least one active School Admin.");
+                        }
+
+                        Role schoolAdminRole = roleRepository.findByCode("SCHOOL_ADMIN")
+                                .orElseThrow(() -> new DomainNotFoundException("SCHOOL_ADMIN role not found"));
+                        List<UserRoleAssignment> userAssignments = userRoleAssignmentRepository.findByUserId(userId);
+                        boolean hasOtherRoles = userAssignments.stream()
+                                .anyMatch(a -> !a.getRoleId().equals(schoolAdminRole.getId()));
+
+                        if (hasOtherRoles) {
+                            userAssignments.stream()
+                                    .filter(a -> a.getRoleId().equals(schoolAdminRole.getId()))
+                                    .forEach(userRoleAssignmentRepository::delete);
+                            userRoleAssignmentRepository.flush();
+                            log.info("Removed SCHOOL_ADMIN role from user={} in school={}", target.getEmail(), tenant.getSlug());
+                            return null;
+                        }
+
+                        userRepository.delete(target);
+                        userRepository.flush();
+                        log.info("Removed SCHOOL_ADMIN user={} from school={}", target.getEmail(), tenant.getSlug());
+                        return target.getEmail();
+                    })
+            );
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Throwable t) {
+            throw new IllegalStateException("Failed to remove school admin", t);
+        }
+
+        if (cognitoEmailToDelete != null) {
+            deleteCognitoUserQuietly(cognitoEmailToDelete);
+        }
+    }
+
     private PlatformController.SchoolSummary toSchoolSummary(Tenant tenant) {
         try {
             List<PlatformController.SchoolAdminSummary> admins = ScopedValue.where(TenantContext.TENANT_ID, tenant.getId())

@@ -63,8 +63,12 @@ function SidebarContent({
 
       <div className="pt-3 mt-3 border-top border-secondary">
         <div className="mb-2 px-1">
-          <div className="fw-semibold small text-white text-truncate">{me.fullName}</div>
+          <div className="fw-semibold small text-white text-truncate">
+            <i className="bi bi-person-circle me-1" />
+            {me.fullName}
+          </div>
           <div className="small text-white-50 text-truncate">
+            <i className="bi bi-shield-check me-1" />
             {me.roles.map((r) => r.replace('_', ' ')).join(', ')}
           </div>
         </div>

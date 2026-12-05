@@ -3,6 +3,7 @@ package com.sms.platform;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -47,6 +48,15 @@ public class PlatformController {
             @PathVariable UUID tenantId,
             @Valid @RequestBody AddSchoolAdminRequest req) {
         return platformService.addSchoolAdmin(tenantId, req);
+    }
+
+    @DeleteMapping("/platform/schools/{tenantId}/admins/{userId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public void removeSchoolAdmin(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID userId) {
+        platformService.removeSchoolAdmin(tenantId, userId);
     }
 
     public record RegisterSchoolRequest(

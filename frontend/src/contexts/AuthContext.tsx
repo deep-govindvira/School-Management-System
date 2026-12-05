@@ -60,6 +60,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSession(null);
     setMe(null);
     setAuthError(null);
+    window.history.replaceState(null, '', '/');
   }, []);
 
   const hasRole = useCallback((role: string) => me?.roles.includes(role) ?? false, [me]);

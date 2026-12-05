@@ -20,4 +20,9 @@ export const platformService = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  removeSchoolAdmin: (tenantId: string, userId: string) =>
+    httpRequest<void>(`/api/v1/platform/schools/${tenantId}/admins/${userId}`, {
+      method: 'DELETE',
+    }),
 };

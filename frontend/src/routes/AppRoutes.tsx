@@ -34,6 +34,12 @@ export function AppRoutes() {
     window.location.hash = tab;
   };
 
+  const handleLogout = () => {
+    clearBanner();
+    setActiveTab('dashboard');
+    logout();
+  };
+
   return (
     <ProtectedRoute>
       {me && (
@@ -44,7 +50,7 @@ export function AppRoutes() {
               activeTab={activeTab}
               hasRole={hasRole}
               onSelectTab={selectTab}
-              onLogout={logout}
+              onLogout={handleLogout}
             />
 
             <div className="col-12 col-lg-9 col-xl-10 d-flex flex-column min-vh-100">

@@ -25,8 +25,13 @@ export function ProtectedRoute({ requiredAnyRoles, children }: ProtectedRoutePro
           <div className="row justify-content-center w-100">
             <div className="col-12 col-sm-9 col-md-6 col-lg-5">
               <Card>
-                <div className="alert alert-danger">{authError}</div>
-                <Button onClick={logout}>Back to Login</Button>
+                <div className="alert alert-danger d-flex align-items-center gap-2">
+                  <i className="bi bi-exclamation-triangle-fill" />
+                  <span>{authError}</span>
+                </div>
+                <Button onClick={logout}>
+                  <i className="bi bi-arrow-left" /> Back to Login
+                </Button>
               </Card>
             </div>
           </div>
@@ -55,8 +60,9 @@ export function ProtectedRoute({ requiredAnyRoles, children }: ProtectedRoutePro
     const allowed = requiredAnyRoles.some((role) => hasRole(role));
     if (!allowed) {
       return (
-        <div className="alert alert-danger">
-          Only a Super Admin can view this page.
+        <div className="alert alert-danger d-flex align-items-center gap-2">
+          <i className="bi bi-shield-lock-fill" />
+          <span>Only a Super Admin can view this page.</span>
         </div>
       );
     }

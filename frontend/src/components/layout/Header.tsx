@@ -1,5 +1,6 @@
 import { Badge } from '../common/Badge';
 import type { AppTab } from '../../types/common';
+import { ROLE_ICONS } from '../../utils/constants';
 
 interface HeaderProps {
   activeTab: AppTab;
@@ -7,12 +8,14 @@ interface HeaderProps {
   roles: string[];
 }
 
-const TAB_TITLES: Record<AppTab, string> = {
-  dashboard: 'Home & Roles',
-  platform: 'Schools & Admins',
+const TAB_META: Record<AppTab, { title: string; icon: string }> = {
+  dashboard: { title: 'Home & Roles', icon: 'bi-house-door-fill' },
+  platform: { title: 'Schools & Admins', icon: 'bi-building-gear' },
 };
 
 export function Header({ activeTab, tenantName, roles }: HeaderProps) {
+  const meta = TAB_META[activeTab];
+
   return (
     <header className="bg-body border-bottom sticky-top px-3 px-md-4 py-3">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -28,13 +31,22 @@ export function Header({ activeTab, tenantName, roles }: HeaderProps) {
             <i className="bi bi-list fs-5" />
           </button>
           <div>
-            <h2 className="h5 mb-0 fw-bold">{TAB_TITLES[activeTab]}</h2>
-            <small className="text-body-secondary">{tenantName}</small>
+            <h2 className="h5 mb-0 fw-bold d-flex align-items-center gap-2">
+              <i className={`bi ${meta.icon} text-primary`} />
+              <span>{meta.title}</span>
+            </h2>
+            <small className="text-body-secondary">
+              <i className="bi bi-building me-1" />
+              {tenantName}
+            </small>
           </div>
         </div>
         <div className="d-flex flex-wrap gap-2">
           {roles.map((r) => (
-            <Badge key={r} tone="blue">{r.replace('_', ' ')}</Badge>
+            <Badge key={r} tone="blue">
+              <i className={`bi ${ROLE_ICONS[r] ?? 'bi-person-badge'} me-1`} />
+              {r.replace('_', ' ')}
+            </Badge>
           ))}
         </div>
       </div>

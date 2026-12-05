@@ -39,6 +39,12 @@ export function usePlatform() {
     await load();
   };
 
+  const removeSchoolAdmin = async (tenantId: string, userId: string, email: string) => {
+    await platformService.removeSchoolAdmin(tenantId, userId);
+    notify('success', `Removed School Admin ${email}`);
+    await load();
+  };
+
   return {
     schools,
     selectedSchoolId,
@@ -46,5 +52,6 @@ export function usePlatform() {
     loading,
     registerSchool,
     addSchoolAdmin,
+    removeSchoolAdmin,
   };
 }
