@@ -23,9 +23,6 @@ public class UserRoleAssignment {
     @Column(name = "role_id", nullable = false)
     private UUID roleId;
 
-    @Column(name = "campus_id")
-    private UUID campusId;
-
     public UUID getId() { return id; }
     public void setId(UUID id) { this.id = id; }
     public UUID getTenantId() { return tenantId; }
@@ -34,6 +31,4 @@ public class UserRoleAssignment {
     public void setUserId(UUID userId) { this.userId = userId; }
     public UUID getRoleId() { return roleId; }
     public void setRoleId(UUID roleId) { this.roleId = roleId; }
-    public UUID getCampusId() { return campusId; }
-    public void setCampusId(UUID campusId) { this.campusId = campusId; }
 }

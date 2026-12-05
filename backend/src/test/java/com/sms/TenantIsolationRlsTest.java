@@ -4,6 +4,7 @@ import com.sms.shared.tenant.TenantContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -15,12 +16,10 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest(properties = {
-        "sms.worker.enabled=false",
-        "spring.cloud.aws.credentials.access-key=test",
-        "spring.cloud.aws.credentials.secret-key=test",
-        "spring.cloud.aws.endpoint=http://localhost:4566"
+        "sms.aws.endpoint=http://localhost:4566"
 })
 @Testcontainers(disabledWithoutDocker = true)
 class TenantIsolationRlsTest {
@@ -49,18 +48,36 @@ class TenantIsolationRlsTest {
 
     @Test
     void postgresqlRlsEnforcesStrictTenantIsolation() throws Throwable {
-        List<String> nalandaStudents = ScopedValue.where(TenantContext.TENANT_ID, NALANDA_ID)
-                .call(() -> jdbcTemplate.queryForList("SELECT admission_no FROM students ORDER BY admission_no", String.class));
-        assertThat(nalandaStudents).containsExactly(
-                "NVM-2026-001", "NVM-2026-002", "NVM-2026-003", "NVM-2026-004", "NVM-2026-005", "NVM-2026-006"
+        List<String> nalandaUsers = ScopedValue.where(TenantContext.TENANT_ID, NALANDA_ID)
+                .call(() -> jdbcTemplate.queryForList("SELECT email FROM users ORDER BY email", String.class));
+        assertThat(nalandaUsers).containsExactly(
+                "accountant@nalanda.edu.in",
+                "admin@nalanda.edu.in",
+                "librarian@nalanda.edu.in",
+                "parent@nalanda.edu.in",
+                "principal@nalanda.edu.in",
+                "student@nalanda.edu.in",
+                "teacher@nalanda.edu.in"
         );
 
-        List<String> takshashilaStudents = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
-                .call(() -> jdbcTemplate.queryForList("SELECT admission_no FROM students ORDER BY admission_no", String.class));
-        assertThat(takshashilaStudents).containsExactly("TPS-2026-001", "TPS-2026-002");
+        List<String> takshashilaUsers = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
+                .call(() -> jdbcTemplate.queryForList("SELECT email FROM users ORDER BY email", String.class));
+        assertThat(takshashilaUsers).containsExactly(
+                "admin@takshashila.edu.in",
+                "principal@takshashila.edu.in"
+        );
 
         // Unbound context must return zero rows under NOBYPASSRLS
-        List<String> unbound = jdbcTemplate.queryForList("SELECT admission_no FROM students", String.class);
+        List<String> unbound = jdbcTemplate.queryForList("SELECT email FROM users", String.class);
         assertThat(unbound).isEmpty();
+    }
+
+    @Test
+    void schoolWithoutAdminIsRejectedByDatabaseConstraintTrigger() {
+        UUID orphanTenantId = UUID.randomUUID();
+        assertThatThrownBy(() -> jdbcTemplate.update(
+                "INSERT INTO tenants (id, slug, name, status) VALUES (?, ?, ?, 'ACTIVE')",
+                orphanTenantId, "orphan-school", "Orphan School"))
+                .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

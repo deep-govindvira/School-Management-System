@@ -1,7 +1,9 @@
 import { httpRequest } from '../../../services/api';
-import type { LoginResponse, MeResponse } from '../types';
+import type { LoginResponse, MeResponse, TenantSummary } from '../types';
 
 export const authService = {
+  listPublicTenants: () => httpRequest<TenantSummary[]>('/api/v1/tenants/public', {}, null),
+
   login: (tenantSlug: string, email: string, password: string) =>
     httpRequest<LoginResponse>(
       '/api/v1/auth/login',

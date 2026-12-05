@@ -22,29 +22,8 @@ public class Tenant {
     @Column(nullable = false, length = 200)
     private String name;
 
-    @Column(name = "custom_domain", unique = true)
-    private String customDomain;
-
-    @Column(name = "isolation_tier", nullable = false, length = 20)
-    private String isolationTier = "POOL";
-
     @Column(nullable = false, length = 20)
     private String status = "ACTIVE";
-
-    @Column(nullable = false, length = 64)
-    private String timezone = "UTC";
-
-    @Column(nullable = false, length = 3)
-    private String currency = "USD";
-
-    @Column(name = "subscription_plan", nullable = false, length = 40)
-    private String subscriptionPlan = "GROWTH";
-
-    @Column(name = "subscription_status", nullable = false, length = 20)
-    private String subscriptionStatus = "ACTIVE";
-
-    @Column(name = "max_students", nullable = false)
-    private int maxStudents = 1000;
 
     @Version
     private long version;
@@ -63,16 +42,6 @@ public class Tenant {
     public void setName(String name) { this.name = name; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
-    public String getTimezone() { return timezone; }
-    public void setTimezone(String timezone) { this.timezone = timezone; }
-    public String getCurrency() { return currency; }
-    public void setCurrency(String currency) { this.currency = currency; }
-    public String getSubscriptionPlan() { return subscriptionPlan; }
-    public void setSubscriptionPlan(String subscriptionPlan) { this.subscriptionPlan = subscriptionPlan; }
-    public String getSubscriptionStatus() { return subscriptionStatus; }
-    public void setSubscriptionStatus(String subscriptionStatus) { this.subscriptionStatus = subscriptionStatus; }
-    public int getMaxStudents() { return maxStudents; }
-    public void setMaxStudents(int maxStudents) { this.maxStudents = maxStudents; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public void setUpdatedAt(OffsetDateTime updatedAt) { this.updatedAt = updatedAt; }

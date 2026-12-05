@@ -6,12 +6,12 @@ import { LoginPage, useAuth } from '../features/auth';
 import { useDelayedLoading } from '../hooks/useDelayedLoading';
 
 interface ProtectedRouteProps {
-  requiredAnyPermissions?: string[];
+  requiredAnyRoles?: string[];
   children: ReactNode;
 }
 
-export function ProtectedRoute({ requiredAnyPermissions, children }: ProtectedRouteProps) {
-  const { session, me, authError, logout, hasPerm } = useAuth();
+export function ProtectedRoute({ requiredAnyRoles, children }: ProtectedRouteProps) {
+  const { session, me, authError, logout, hasRole } = useAuth();
   const showShellLoader = useDelayedLoading(Boolean(session && !me && !authError), 2000);
 
   if (!session) {
@@ -43,7 +43,7 @@ export function ProtectedRoute({ requiredAnyPermissions, children }: ProtectedRo
         <div className="row justify-content-center w-100">
           <div className="col-12 col-sm-9 col-md-6 col-lg-5">
             <Card>
-              <Loader loading delayMs={0} message="Loading tenant workspace..." />
+              <Loader loading delayMs={0} message="Signing into portal..." />
             </Card>
           </div>
         </div>
@@ -51,12 +51,12 @@ export function ProtectedRoute({ requiredAnyPermissions, children }: ProtectedRo
     );
   }
 
-  if (requiredAnyPermissions && requiredAnyPermissions.length > 0) {
-    const allowed = requiredAnyPermissions.some((perm) => hasPerm(perm));
+  if (requiredAnyRoles && requiredAnyRoles.length > 0) {
+    const allowed = requiredAnyRoles.some((role) => hasRole(role));
     if (!allowed) {
       return (
         <div className="alert alert-danger">
-          You do not have permission to view this module.
+          Only a Super Admin can view this page.
         </div>
       );
     }

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Button } from '../../../components/common/Button';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
@@ -6,14 +6,34 @@ import { TENANT_OPTIONS } from '../../../utils/constants';
 import { getErrorMessage } from '../../../utils/validators';
 import { DemoAccountsList } from '../components/DemoAccountsList';
 import { useAuth } from '../hooks/useAuth';
+import { authService } from '../services/authService';
+
+interface SchoolOption {
+  slug: string;
+  name: string;
+}
 
 export function LoginPage() {
   const { login } = useAuth();
+  const [schools, setSchools] = useState<SchoolOption[]>([...TENANT_OPTIONS]);
   const [tenantSlug, setTenantSlug] = useState('nalanda');
   const [email, setEmail] = useState('principal@nalanda.edu.in');
   const [password, setPassword] = useState('Password123!');
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    void authService
+      .listPublicTenants()
+      .then((list) => {
+        if (list.length > 0) {
+          setSchools(list.map((t) => ({ slug: t.slug, name: t.name })));
+        }
+      })
+      .catch(() => {
+        // Fallback to default TENANT_OPTIONS while backend initializes
+      });
+  }, []);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -58,9 +78,9 @@ export function LoginPage() {
                       <i className="bi bi-building me-1" /> Select School
                     </label>
                     <select className="form-select" value={tenantSlug} onChange={(e) => setTenantSlug(e.target.value)}>
-                      {TENANT_OPTIONS.map((t) => (
+                      {schools.map((t) => (
                         <option key={t.slug} value={t.slug}>
-                          {t.label}
+                          {t.name}
                         </option>
                       ))}
                     </select>

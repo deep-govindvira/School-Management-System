@@ -3,25 +3,16 @@ import type { AppTab } from '../../types/common';
 
 interface HeaderProps {
   activeTab: AppTab;
-  activeYearName?: string;
+  tenantName: string;
   roles: string[];
 }
 
 const TAB_TITLES: Record<AppTab, string> = {
-  dashboard: 'Home',
-  platform: 'Schools & Plans',
-  school_setup: 'School Settings',
-  principal: 'Approvals & Reports',
-  directory: 'Students',
-  timetable: 'Timetable & Homework',
-  attendance: 'Attendance',
-  gradebook: 'Marks & Report Cards',
-  billing: 'Fees & Accounts',
-  library: 'Library',
-  comms: 'Notices',
+  dashboard: 'Home & Roles',
+  platform: 'Schools & Admins',
 };
 
-export function Header({ activeTab, activeYearName, roles }: HeaderProps) {
+export function Header({ activeTab, tenantName, roles }: HeaderProps) {
   return (
     <header className="bg-body border-bottom sticky-top px-3 px-md-4 py-3">
       <div className="d-flex flex-wrap justify-content-between align-items-center gap-2">
@@ -38,9 +29,7 @@ export function Header({ activeTab, activeYearName, roles }: HeaderProps) {
           </button>
           <div>
             <h2 className="h5 mb-0 fw-bold">{TAB_TITLES[activeTab]}</h2>
-            <small className="text-body-secondary">
-              Academic Year {activeYearName ?? '2026-2027'}
-            </small>
+            <small className="text-body-secondary">{tenantName}</small>
           </div>
         </div>
         <div className="d-flex flex-wrap gap-2">

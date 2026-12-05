@@ -30,13 +30,8 @@ public final class TenantContext {
             UUID tenantId,
             String email,
             String fullName,
-            Set<String> roles,
-            Set<String> permissions
+            Set<String> roles
     ) {
-        public boolean hasPermission(String permission) {
-            return permissions != null && permissions.contains(permission);
-        }
-
         public boolean hasRole(String role) {
             return roles != null && roles.contains(role);
         }

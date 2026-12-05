@@ -61,8 +61,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers("/actuator/health/**", "/actuator/info").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/v1/tenants/resolve").permitAll()
-                        .requestMatchers(HttpMethod.POST, "/api/v1/webhooks/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/tenants/resolve", "/api/v1/tenants/public").permitAll()
                         .anyRequest().authenticated()
                 )
                 .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.decoder(jwtDecoder())))
@@ -141,7 +140,6 @@ public class SecurityConfig {
 
             Set<GrantedAuthority> authorities = new HashSet<>(jwtAuth.getAuthorities());
             actor.roles().forEach(r -> authorities.add(new SimpleGrantedAuthority("ROLE_" + r)));
-            actor.permissions().forEach(p -> authorities.add(new SimpleGrantedAuthority(p)));
 
             AbstractAuthenticationToken enriched = new JwtAuthenticationToken(jwt, authorities, actor.email());
             SecurityContextHolder.getContext().setAuthentication(enriched);

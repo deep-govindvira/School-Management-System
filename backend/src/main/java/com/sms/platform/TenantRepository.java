@@ -9,6 +9,7 @@ import java.util.UUID;
 public interface TenantRepository extends JpaRepository<Tenant, UUID> {
     Optional<Tenant> findBySlug(String slug);
     Optional<Tenant> findBySlugAndStatus(String slug, String status);
+    boolean existsBySlug(String slug);
     List<Tenant> findBySlugNotOrderByCreatedAtDesc(String excludedSlug);
-    long countBySlugNot(String excludedSlug);
+    List<Tenant> findByStatusOrderByNameAsc(String status);
 }

@@ -30,10 +30,6 @@ spring:
     redis:
       host: ${VALKEY_HOST:localhost}
       port: ${VALKEY_PORT:6379}
-  cloud:
-    aws:
-      region:
-        static: ${AWS_REGION:us-east-1}
   security:
     oauth2:
       resourceserver:
@@ -49,7 +45,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,metrics,prometheus
+        include: health,info
   endpoint:
     health:
       probes:
@@ -59,23 +55,8 @@ sms:
   aws:
     endpoint: ${AWS_ENDPOINT_URL:}
     region: ${AWS_REGION:us-east-1}
-    s3:
-      documents-bucket: ${SMS_DOCUMENTS_BUCKET:sms-documents-local}
-      report-cards-bucket: ${SMS_REPORT_CARDS_BUCKET:sms-report-cards-local}
-      path-style-access: ${SMS_S3_PATH_STYLE:false}
-    sqs:
-      notifications-queue: ${SMS_NOTIFICATIONS_QUEUE:sms-notifications-queue}
-      report-cards-queue: ${SMS_REPORT_CARDS_QUEUE:sms-report-cards-queue}
-    sns:
-      domain-events-topic: ${SMS_DOMAIN_EVENTS_TOPIC:arn:aws:sns:us-east-1:000000000000:sms-domain-events}
-    ses:
-      from-address: ${SMS_SES_FROM:noreply@school-saas.local}
     cognito:
       user-pool-id: ${COGNITO_USER_POOL_ID:}
       client-id: ${COGNITO_CLIENT_ID:}
-    kms:
-      key-alias: ${SMS_KMS_KEY_ALIAS:alias/sms-local-cmk}
-    secrets:
-      app-secret-name: ${SMS_APP_SECRET_NAME:sms/local/app-secrets}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}

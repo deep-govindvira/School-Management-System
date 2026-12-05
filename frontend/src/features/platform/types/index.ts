@@ -1,22 +1,28 @@
-export interface PlatformConfigDto {
-  key: string;
-  value: string;
-}
-
-export interface UserSummaryDto {
-  id: string;
+export interface SchoolAdminSummary {
+  userId: string;
   email: string;
   fullName: string;
-  phone: string | null;
   status: string;
-  roles: string;
 }
 
-export interface CampusDto {
+export interface SchoolSummary {
   id: string;
-  code: string;
+  slug: string;
   name: string;
-  address: string | null;
-  timezone: string;
-  isActive: boolean;
+  status: string;
+  schoolAdmins: SchoolAdminSummary[];
+}
+
+export interface RegisterSchoolPayload {
+  slug: string;
+  name: string;
+  adminEmail: string;
+  adminFullName: string;
+  adminPassword: string;
+}
+
+export interface AddSchoolAdminPayload {
+  email: string;
+  fullName: string;
+  password: string;
 }

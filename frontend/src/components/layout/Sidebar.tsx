@@ -4,7 +4,7 @@ import type { AppTab } from '../../types/common';
 interface SidebarProps {
   me: MeResponse;
   activeTab: AppTab;
-  hasPerm: (perm: string) => boolean;
+  hasRole: (role: string) => boolean;
   onSelectTab: (tab: AppTab) => void;
   onLogout: () => void;
 }
@@ -12,7 +12,7 @@ interface SidebarProps {
 function SidebarContent({
   me,
   activeTab,
-  hasPerm,
+  hasRole,
   onSelectTab,
   onLogout,
   dismissOnClick,
@@ -20,32 +20,8 @@ function SidebarContent({
   const dismissAttrs = dismissOnClick ? { 'data-bs-dismiss': 'offcanvas' as const } : {};
 
   const navItems: { tab: AppTab; label: string; icon: string; show: boolean }[] = [
-    { tab: 'dashboard', label: 'Home', icon: 'bi-house', show: true },
-    { tab: 'platform', label: 'Schools & Plans', icon: 'bi-building', show: hasPerm('PLATFORM_ADMIN') },
-    { tab: 'school_setup', label: 'School Settings', icon: 'bi-gear', show: hasPerm('SCHOOL_SETUP_MANAGE') },
-    {
-      tab: 'principal',
-      label: 'Approvals & Reports',
-      icon: 'bi-clipboard-check',
-      show: hasPerm('APPROVALS_MANAGE') || hasPerm('SCHOOL_REPORTS_READ'),
-    },
-    { tab: 'directory', label: 'Students', icon: 'bi-people', show: hasPerm('STUDENT_READ') },
-    {
-      tab: 'timetable',
-      label: 'Timetable & Homework',
-      icon: 'bi-clock',
-      show: hasPerm('TIMETABLE_READ') || hasPerm('HOMEWORK_READ'),
-    },
-    { tab: 'attendance', label: 'Attendance', icon: 'bi-calendar-check', show: hasPerm('ATTENDANCE_READ') },
-    { tab: 'gradebook', label: 'Marks & Report Cards', icon: 'bi-book', show: hasPerm('GRADEBOOK_READ') },
-    {
-      tab: 'billing',
-      label: 'Fees & Accounts',
-      icon: 'bi-credit-card',
-      show: hasPerm('BILLING_MANAGE') || hasPerm('BILLING_PAY') || hasPerm('FINANCIAL_REPORTS_READ'),
-    },
-    { tab: 'library', label: 'Library', icon: 'bi-journal-bookmark', show: hasPerm('LIBRARY_READ') },
-    { tab: 'comms', label: 'Notices', icon: 'bi-bell', show: true },
+    { tab: 'dashboard', label: 'Home & Roles', icon: 'bi-house', show: true },
+    { tab: 'platform', label: 'Schools & Admins', icon: 'bi-building-gear', show: hasRole('SUPER_ADMIN') },
   ];
 
   return (
@@ -57,22 +33,15 @@ function SidebarContent({
           </span>
           <div className="overflow-hidden">
             <div className="fw-bold text-white text-truncate">{me.tenant.name}</div>
-            <small className="text-white-50 d-block text-truncate">
-              Academic Portal
-            </small>
+            <small className="text-white-50 d-block text-truncate">School Role Portal</small>
           </div>
         </div>
         {dismissOnClick && (
-          <button
-            type="button"
-            className="btn-close btn-close-white d-lg-none"
-            data-bs-dismiss="offcanvas"
-            aria-label="Close"
-          />
+          <button type="button" className="btn-close btn-close-white d-lg-none" data-bs-dismiss="offcanvas" aria-label="Close" />
         )}
       </div>
 
-      <nav className="nav nav-pills flex-column gap-1 mb-auto">
+      <nav className="nav nav-pills flex-column gap-1 flex-grow-1">
         {navItems
           .filter((item) => item.show)
           .map((item) => {

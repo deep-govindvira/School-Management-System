@@ -13,7 +13,7 @@ interface AuthContextValue {
   login: (tenantSlug: string, email: string, password: string) => Promise<void>;
   logout: () => void;
   refreshMe: () => Promise<MeResponse | null>;
-  hasPerm: (perm: string) => boolean;
+  hasRole: (role: string) => boolean;
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -62,10 +62,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setAuthError(null);
   }, []);
 
-  const hasPerm = useCallback((perm: string) => me?.permissions.includes(perm) ?? false, [me]);
+  const hasRole = useCallback((role: string) => me?.roles.includes(role) ?? false, [me]);
 
   return (
-    <AuthContext.Provider value={{ session, me, loading, authError, login, logout, refreshMe, hasPerm }}>
+    <AuthContext.Provider value={{ session, me, loading, authError, login, logout, refreshMe, hasRole }}>
       {children}
     </AuthContext.Provider>
   );

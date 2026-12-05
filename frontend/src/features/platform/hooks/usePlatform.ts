@@ -1,27 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../../../store/workspaceStore';
-import type { TenantSummary } from '../../auth/types';
 import { platformService } from '../services/platformService';
-import type { PlatformConfigDto } from '../types';
+import type { AddSchoolAdminPayload, RegisterSchoolPayload, SchoolSummary } from '../types';
 
 export function usePlatform() {
   const { notify, notifyError } = useWorkspace();
-  const [tenants, setTenants] = useState<TenantSummary[]>([]);
-  const [configs, setConfigs] = useState<PlatformConfigDto[]>([]);
-  const [adminTenantId, setAdminTenantId] = useState('');
+  const [schools, setSchools] = useState<SchoolSummary[]>([]);
+  const [selectedSchoolId, setSelectedSchoolId] = useState('');
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      const [t, c] = await Promise.all([
-        platformService.listAllTenants(),
-        platformService.listPlatformConfig(),
-      ]);
-      setTenants(t);
-      setConfigs(c);
-      if (t.length > 0) {
-        setAdminTenantId((prev) => prev || t[0].id);
+      const list = await platformService.listSchools();
+      setSchools(list);
+      if (list.length > 0) {
+        setSelectedSchoolId((prev) => prev || list[0].id);
       }
     } finally {
       setLoading(false);
@@ -32,48 +26,25 @@ export function usePlatform() {
     void load().catch(notifyError);
   }, [load, notifyError]);
 
-  const createTenant = async (slug: string, name: string) => {
-    await platformService.createTenant(slug, name);
-    notify('success', 'School tenant created');
+  const registerSchool = async (payload: RegisterSchoolPayload) => {
+    const created = await platformService.registerSchool(payload);
+    notify('success', `Registered "${created.name}" with initial School Admin ${payload.adminEmail}`);
+    setSelectedSchoolId(created.id);
     await load();
   };
 
-  const togglePlan = async (t: TenantSummary) => {
-    const nextPlan = t.subscriptionPlan === 'GROWTH' ? 'ENTERPRISE' : 'GROWTH';
-    const nextMax = nextPlan === 'ENTERPRISE' ? 5000 : 1000;
-    await platformService.updateSubscription(t.id, nextPlan, t.subscriptionStatus, nextMax);
-    notify('success', `Updated ${t.slug} to ${nextPlan}`);
-    await load();
-  };
-
-  const toggleStatus = async (t: TenantSummary) => {
-    const nextStatus = t.subscriptionStatus === 'ACTIVE' ? 'SUSPENDED' : 'ACTIVE';
-    await platformService.updateSubscription(t.id, t.subscriptionPlan, nextStatus, t.maxStudents);
-    notify('success', `${t.slug} subscription ${nextStatus}`);
-    await load();
-  };
-
-  const provisionAdmin = async (email: string, fullName: string, password: string) => {
-    await platformService.provisionSchoolAdmin(adminTenantId, email, fullName, password);
-    notify('success', 'School Admin provisioned');
-  };
-
-  const saveConfig = async (key: string, value: string) => {
-    await platformService.updatePlatformConfig(key, value);
-    notify('success', `Saved ${key}`);
+  const addSchoolAdmin = async (tenantId: string, payload: AddSchoolAdminPayload) => {
+    await platformService.addSchoolAdmin(tenantId, payload);
+    notify('success', `Added School Admin ${payload.email}`);
     await load();
   };
 
   return {
-    tenants,
-    configs,
-    adminTenantId,
-    setAdminTenantId,
+    schools,
+    selectedSchoolId,
+    setSelectedSchoolId,
     loading,
-    createTenant,
-    togglePlan,
-    toggleStatus,
-    provisionAdmin,
-    saveConfig,
+    registerSchool,
+    addSchoolAdmin,
   };
 }
