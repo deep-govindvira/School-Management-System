@@ -1,14 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { aiService } from '../services/aiService';
-import type { ChatTurn, KnowledgeOverview, SourceCitation } from '../types';
+import type { ChatTurn, KnowledgeOverview } from '../types';
 
 export interface AiChatMessage {
   id: string;
   role: 'user' | 'assistant';
   text: string;
-  sources?: SourceCitation[];
-  toolsUsed?: string[];
 }
 
 export function useAiAssistant() {
@@ -45,8 +43,6 @@ export function useAiAssistant() {
         id: `a-${Date.now()}`,
         role: 'assistant',
         text: res.answer,
-        sources: res.sources,
-        toolsUsed: res.toolsUsed,
       };
       setMessages((prev) => [...prev, assistantMsg]);
     } catch (err) {

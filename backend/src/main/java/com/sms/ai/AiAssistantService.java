@@ -108,6 +108,7 @@ public class AiAssistantService {
                 - Answer concisely, politely, and accurately in INR (₹) for fees when applicable.
                 - Only state facts returned in the School Knowledge Base context below or via live tool calls.
                 - Never fabricate student marks, attendance numbers, fee dues, or school policies.
+                - Never mention internal tool names, database function names, or bracketed source tags in your response.
                 - If data is missing from context/tools, say so clearly.
 
                 School Knowledge Base Excerpts:
@@ -129,7 +130,7 @@ public class AiAssistantService {
         contents.add(Map.of("role", "user", "parts", List.of(Map.of("text", req.question().trim()))));
 
         List<Map<String, Object>> declarations = buildToolDeclarations(actor);
-        List<String> toolsUsed = new ArrayList<>();
+        int toolCallCount = 0;
         Map<String, Object> response = null;
 
         for (int step = 0; step < 4; step++) {
@@ -147,7 +148,7 @@ public class AiAssistantService {
             for (Map<String, Object> part : calls) {
                 Map<?, ?> fnCall = (Map<?, ?>) part.get("functionCall");
                 String fnName = String.valueOf(fnCall.get("name"));
-                toolsUsed.add(fnName);
+                toolCallCount++;
                 Object result = executeTool(fnName, actor);
                 toolResponses.add(Map.of(
                         "functionResponse", Map.of(
@@ -161,12 +162,9 @@ public class AiAssistantService {
 
         String answer = GeminiClient.extractFirstText(response != null ? response : Map.of());
         auditService.record("AI_ASSISTANT_QUERY", "AI", "ASK",
-                "Asked AI assistant (" + toolsUsed.size() + " live tools, " + ragHits.size() + " RAG hits)");
+                "Asked AI assistant (" + toolCallCount + " live tools, " + ragHits.size() + " RAG hits)");
 
-        List<AiController.SourceCitation> citations = ragHits.stream()
-                .map(h -> new AiController.SourceCitation(h.sourceType(), h.title(), h.content(), Math.round(h.score() * 100.0) / 100.0))
-                .toList();
-        return new AiController.AskResponse(answer, citations, toolsUsed);
+        return new AiController.AskResponse(answer);
     }
 
     public String draftRemark(AiController.DraftRemarkRequest req) {

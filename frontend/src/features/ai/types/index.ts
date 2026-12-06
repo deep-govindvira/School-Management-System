@@ -3,17 +3,8 @@ export interface ChatTurn {
   text: string;
 }
 
-export interface SourceCitation {
-  sourceType: string;
-  title: string;
-  content: string;
-  score: number;
-}
-
 export interface AskAiResponse {
   answer: string;
-  sources: SourceCitation[];
-  toolsUsed: string[];
 }
 
 export interface KnowledgeChunkSummary {

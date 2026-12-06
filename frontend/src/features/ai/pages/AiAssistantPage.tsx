@@ -200,24 +200,6 @@ export function AiAssistantPage() {
                     ) : (
                       <div className="small text-break">{msg.text}</div>
                     )}
-                    {msg.toolsUsed && msg.toolsUsed.length > 0 && (
-                      <div className="d-flex flex-wrap gap-1 mt-2">
-                        {msg.toolsUsed.map((tool, i) => (
-                          <Badge key={`${tool}-${i}`} tone="blue">
-                            Live Tool: {tool}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                    {msg.sources && msg.sources.length > 0 && (
-                      <div className="d-flex flex-wrap gap-1 mt-2">
-                        {msg.sources.map((src, i) => (
-                          <Badge key={`${src.title}-${i}`} tone="default">
-                            RAG [{src.sourceType}]: {src.title}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
                   </div>
                 ))}
                 {asking && (

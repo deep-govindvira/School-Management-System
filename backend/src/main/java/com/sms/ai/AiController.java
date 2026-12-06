@@ -95,8 +95,7 @@ public class AiController {
 
     public record ChatTurn(String role, String text) {}
     public record AskRequest(@NotBlank String question, List<ChatTurn> history) {}
-    public record SourceCitation(String sourceType, String title, String content, double score) {}
-    public record AskResponse(String answer, List<SourceCitation> sources, List<String> toolsUsed) {}
+    public record AskResponse(String answer) {}
 
     public record DraftRemarkRequest(@NotNull UUID enrollmentId, @NotBlank String category, String hints) {}
     public record DraftAssignmentRequest(@NotBlank String subjectName, @NotBlank String topic, String className) {}
