@@ -16,6 +16,8 @@ interface SchoolDashboardSummary {
   attendancePct: number | null;
   lowAttendanceAlert: boolean;
   upcomingAssignmentsCount: number;
+  pendingLeaveRequestsCount: number;
+  upcomingEventsCount: number;
 }
 
 const INR_FMT = new Intl.NumberFormat('en-IN', {
@@ -148,6 +150,14 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
                     <i className="bi bi-journal-text" />
                     <span>Homework</span>
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('leaves')}
+                  >
+                    <i className="bi bi-envelope-paper-fill" />
+                    <span>Leave Requests</span>
+                  </button>
                 </>
               )}
             {onNavigate &&
@@ -174,6 +184,14 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
                 >
                   <i className="bi bi-book-fill" />
                   <span>Library</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                  onClick={() => onNavigate('calendar')}
+                >
+                  <i className="bi bi-calendar-event-fill" />
+                  <span>Calendar</span>
                 </button>
                 <button
                   type="button"
@@ -270,30 +288,81 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
           </div>
 
           {isAcademic && (
-            <div className="col-sm-6 col-xl-3">
-              <div className="card shadow-sm h-100">
-                <div className="card-body d-flex flex-column justify-content-between">
-                  <div>
-                    <div className="d-flex justify-content-between align-items-center mb-1">
-                      <span className="text-muted small">Homework Due</span>
-                      <Badge tone="blue">Upcoming</Badge>
+            <>
+              <div className="col-sm-6 col-xl-3">
+                <div className="card shadow-sm h-100">
+                  <div className="card-body d-flex flex-column justify-content-between">
+                    <div>
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <span className="text-muted small">Homework Due</span>
+                        <Badge tone="blue">Upcoming</Badge>
+                      </div>
+                      <div className="fs-4 fw-bold">{summary.upcomingAssignmentsCount}</div>
+                      <div className="small text-muted">Active upcoming assignments</div>
                     </div>
-                    <div className="fs-4 fw-bold">{summary.upcomingAssignmentsCount}</div>
-                    <div className="small text-muted">Active upcoming assignments</div>
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                        onClick={() => onNavigate('assignments')}
+                      >
+                        View Homework
+                      </button>
+                    )}
                   </div>
-                  {onNavigate && (
-                    <button
-                      type="button"
-                      className="btn btn-sm btn-outline-primary mt-3 align-self-start"
-                      onClick={() => onNavigate('assignments')}
-                    >
-                      View Homework
-                    </button>
-                  )}
                 </div>
               </div>
-            </div>
+              <div className="col-sm-6 col-xl-3">
+                <div className="card shadow-sm h-100">
+                  <div className="card-body d-flex flex-column justify-content-between">
+                    <div>
+                      <div className="d-flex justify-content-between align-items-center mb-1">
+                        <span className="text-muted small">Leave Requests</span>
+                        <Badge tone={summary.pendingLeaveRequestsCount > 0 ? 'amber' : 'green'}>
+                          {summary.pendingLeaveRequestsCount > 0 ? 'Pending' : 'Cleared'}
+                        </Badge>
+                      </div>
+                      <div className="fs-4 fw-bold">{summary.pendingLeaveRequestsCount}</div>
+                      <div className="small text-muted">Awaiting review</div>
+                    </div>
+                    {onNavigate && (
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                        onClick={() => onNavigate('leaves')}
+                      >
+                        Open Leave Requests
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </>
           )}
+
+          <div className="col-sm-6 col-xl-3">
+            <div className="card shadow-sm h-100">
+              <div className="card-body d-flex flex-column justify-content-between">
+                <div>
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <span className="text-muted small">Calendar Events</span>
+                    <Badge tone="blue">Upcoming</Badge>
+                  </div>
+                  <div className="fs-4 fw-bold">{summary.upcomingEventsCount}</div>
+                  <div className="small text-muted">Holidays, exams &amp; school events</div>
+                </div>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                    onClick={() => onNavigate('calendar')}
+                  >
+                    Open Calendar
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
 
           {summary.attendancePct !== null && (hasRole('PARENT') || hasRole('STUDENT')) && (
             <div className="col-sm-6 col-xl-3">

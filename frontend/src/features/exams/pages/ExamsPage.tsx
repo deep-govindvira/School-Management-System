@@ -5,7 +5,7 @@ import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
-import { downloadCsv } from '../../../utils/exportUtils';
+import { downloadCsv, printReportCard } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useExams } from '../hooks/useExams';
 import type { MarkItemSummary, StudentMarkRow } from '../types';
@@ -18,7 +18,7 @@ function gradeTone(grade: string): 'green' | 'blue' | 'amber' | 'red' {
 }
 
 export function ExamsPage() {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const { notifyError } = useWorkspace();
   const canEdit = hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL') || hasRole('TEACHER');
 
@@ -244,6 +244,22 @@ export function ExamsPage() {
                           {sum.totalObtained} / {sum.totalMax}
                         </span>
                       </div>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary mt-2"
+                        onClick={() =>
+                          printReportCard(
+                            sum,
+                            items.filter(
+                              (i) => i.enrollmentId === sum.enrollmentId && i.examName === sum.examName,
+                            ),
+                            me?.tenant.name ?? 'School Report Card',
+                          )
+                        }
+                      >
+                        <i className="bi bi-printer me-1" />
+                        Print Report Card
+                      </button>
                     </div>
                   </div>
                 ))}

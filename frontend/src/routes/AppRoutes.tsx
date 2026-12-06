@@ -10,8 +10,10 @@ import { ChangePasswordModal, useAuth } from '../features/auth';
 import { ClassesPage } from '../features/classes';
 import { DashboardPage } from '../features/dashboard';
 import { EnrollmentsPage } from '../features/enrollments';
+import { CalendarPage } from '../features/events';
 import { ExamsPage } from '../features/exams';
 import { FeesPage } from '../features/fees';
+import { LeavesPage } from '../features/leaves';
 import { LibraryPage } from '../features/library';
 import { NoticesPage } from '../features/notices';
 import { PlatformPage } from '../features/platform';
@@ -29,10 +31,12 @@ const VALID_TABS: AppTab[] = [
   'enrollments',
   'timetable',
   'attendance',
+  'leaves',
   'exams',
   'assignments',
   'fees',
   'library',
+  'calendar',
   'notices',
   'audit',
 ];
@@ -135,6 +139,12 @@ export function AppRoutes() {
                     </ProtectedRoute>
                   )}
 
+                  {activeTab === 'leaves' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <LeavesPage />
+                    </ProtectedRoute>
+                  )}
+
                   {activeTab === 'exams' && (
                     <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
                       <ExamsPage />
@@ -166,6 +176,22 @@ export function AppRoutes() {
                       ]}
                     >
                       <LibraryPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'calendar' && (
+                    <ProtectedRoute
+                      requiredAnyRoles={[
+                        'SCHOOL_ADMIN',
+                        'PRINCIPAL',
+                        'TEACHER',
+                        'ACCOUNTANT',
+                        'LIBRARIAN',
+                        'PARENT',
+                        'STUDENT',
+                      ]}
+                    >
+                      <CalendarPage />
                     </ProtectedRoute>
                   )}
 

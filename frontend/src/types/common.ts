@@ -13,10 +13,12 @@ export type AppTab =
   | 'enrollments'
   | 'timetable'
   | 'attendance'
+  | 'leaves'
   | 'exams'
   | 'assignments'
   | 'fees'
   | 'library'
+  | 'calendar'
   | 'notices'
   | 'audit';
 

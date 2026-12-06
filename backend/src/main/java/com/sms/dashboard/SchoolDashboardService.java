@@ -6,8 +6,10 @@ import com.sms.attendance.AttendanceRecord;
 import com.sms.attendance.AttendanceRecordRepository;
 import com.sms.enrollments.StudentEnrollment;
 import com.sms.enrollments.StudentEnrollmentRepository;
+import com.sms.events.SchoolEventRepository;
 import com.sms.fees.FeeBill;
 import com.sms.fees.FeeBillRepository;
+import com.sms.leaves.LeaveRequestRepository;
 import com.sms.library.LibraryLoan;
 import com.sms.library.LibraryLoanRepository;
 import com.sms.shared.tenant.TenantContext;
@@ -25,24 +27,30 @@ public class SchoolDashboardService {
     private final LibraryLoanRepository libraryLoanRepository;
     private final AttendanceRecordRepository attendanceRepository;
     private final ClassAssignmentRepository assignmentRepository;
+    private final LeaveRequestRepository leaveRepository;
+    private final SchoolEventRepository eventRepository;
 
     public SchoolDashboardService(
             StudentEnrollmentRepository enrollmentRepository,
             FeeBillRepository feeBillRepository,
             LibraryLoanRepository libraryLoanRepository,
             AttendanceRecordRepository attendanceRepository,
-            ClassAssignmentRepository assignmentRepository) {
+            ClassAssignmentRepository assignmentRepository,
+            LeaveRequestRepository leaveRepository,
+            SchoolEventRepository eventRepository) {
         this.enrollmentRepository = enrollmentRepository;
         this.feeBillRepository = feeBillRepository;
         this.libraryLoanRepository = libraryLoanRepository;
         this.attendanceRepository = attendanceRepository;
         this.assignmentRepository = assignmentRepository;
+        this.leaveRepository = leaveRepository;
+        this.eventRepository = eventRepository;
     }
 
     public SchoolDashboardController.DashboardSummary summarize() {
         TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
         if (actor == null) {
-            return new SchoolDashboardController.DashboardSummary(0, 0, 0, 0L, 0, 0, null, false, 0);
+            return new SchoolDashboardController.DashboardSummary(0, 0, 0, 0L, 0, 0, null, false, 0, 0, 0);
         }
 
         LocalDate today = LocalDate.now();
@@ -132,6 +140,26 @@ public class SchoolDashboardService {
                     .count();
         }
 
+        int pendingLeaveRequestsCount = 0;
+        if (isAcademic) {
+            pendingLeaveRequestsCount = (int) leaveRepository.findAllByOrderByCreatedAtDesc().stream()
+                    .filter(lr -> "PENDING".equals(lr.getStatus()))
+                    .count();
+        } else if (isParentOrStudent) {
+            List<UUID> enrIds = actor.hasRole("PARENT")
+                    ? enrollmentRepository.findByParentUserId(actor.userId()).stream().map(StudentEnrollment::getId).toList()
+                    : enrollmentRepository.findByStudentUserId(actor.userId()).map(e -> List.of(e.getId())).orElse(List.of());
+            if (!enrIds.isEmpty()) {
+                pendingLeaveRequestsCount = (int) leaveRepository.findByEnrollmentIdInOrderByCreatedAtDesc(enrIds).stream()
+                        .filter(lr -> "PENDING".equals(lr.getStatus()))
+                        .count();
+            }
+        }
+
+        int upcomingEventsCount = (int) eventRepository.findAllByOrderByEventDateAsc().stream()
+                .filter(ev -> !ev.getEventDate().isBefore(today))
+                .count();
+
         return new SchoolDashboardController.DashboardSummary(
                 unlinkedStudentsCount,
                 pendingFeeBillsCount,
@@ -141,7 +169,9 @@ public class SchoolDashboardService {
                 overdueLibraryLoansCount,
                 attendancePct,
                 lowAttendanceAlert,
-                upcomingAssignmentsCount
+                upcomingAssignmentsCount,
+                pendingLeaveRequestsCount,
+                upcomingEventsCount
         );
     }
 }

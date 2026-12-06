@@ -134,6 +134,10 @@ public class TimetableService {
                     || !roleRepository.findRoleCodesByUserId(teacher.getId()).contains("TEACHER")) {
                 throw new IllegalArgumentException("Selected user must be an active TEACHER");
             }
+            if (slotRepository.existsByTeacherUserIdAndDayOfWeekAndPeriodNo(teacher.getId(), day, req.periodNo())) {
+                throw new DomainConflictException(
+                        teacher.getFullName() + " is already scheduled in another class on " + day + " Period " + req.periodNo());
+            }
         }
 
         ClassTimetableSlot slot = new ClassTimetableSlot();
@@ -164,6 +168,23 @@ public class TimetableService {
         slotRepository.delete(slot);
         auditService.record("TIMETABLE_SLOT_DELETED", "TIMETABLE", slotId.toString(),
                 slot.getDayOfWeek() + " Period " + slot.getPeriodNo() + " (" + slot.getSubjectName() + ")");
+    }
+
+    public List<TimetableController.TimetableSlotSummary> getMyWeeklySchedule() {
+        TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
+        if (actor == null) {
+            return List.of();
+        }
+        Map<UUID, SchoolClass> classesById = classRepository.findAllByOrderByAcademicYearDescGradeNameAscSectionNameAsc().stream()
+                .collect(Collectors.toMap(SchoolClass::getId, c -> c));
+        Map<UUID, User> usersById = userRepository.findAllByOrderByFullNameAsc().stream()
+                .collect(Collectors.toMap(User::getId, u -> u, (a, b) -> a));
+
+        return slotRepository.findByTeacherUserIdOrderByPeriodNoAsc(actor.userId()).stream()
+                .sorted(Comparator.comparingInt((ClassTimetableSlot s) -> DAY_ORDER.indexOf(s.getDayOfWeek()))
+                        .thenComparingInt(ClassTimetableSlot::getPeriodNo))
+                .map(s -> toSummary(s, classesById, usersById, actor.userId()))
+                .toList();
     }
 
     private static TimetableController.TimetableSlotSummary toSummary(

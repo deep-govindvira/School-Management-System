@@ -30,6 +30,8 @@ public class SchoolDashboardController {
             int overdueLibraryLoansCount,
             Double attendancePct,
             boolean lowAttendanceAlert,
-            int upcomingAssignmentsCount
+            int upcomingAssignmentsCount,
+            int pendingLeaveRequestsCount,
+            int upcomingEventsCount
     ) {}
 }

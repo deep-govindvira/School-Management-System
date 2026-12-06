@@ -27,6 +27,12 @@ public class TimetableController {
         return timetableService.getTimetable(classId);
     }
 
+    @GetMapping("/my-schedule")
+    @PreAuthorize("hasRole('TEACHER')")
+    public List<TimetableSlotSummary> getMySchedule() {
+        return timetableService.getMyWeeklySchedule();
+    }
+
     @PostMapping
     @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')")
     public TimetableSlotSummary createSlot(@Valid @RequestBody CreateSlotRequest req) {

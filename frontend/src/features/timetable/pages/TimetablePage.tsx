@@ -24,10 +24,12 @@ export function TimetablePage() {
   const {
     selectedClassId,
     slots,
+    mySchedule,
     classes,
     teachers,
     loading,
     selectClass,
+    loadMySchedule,
     createSlot,
     deleteSlot,
   } = useTimetable();
@@ -37,6 +39,7 @@ export function TimetablePage() {
 
   const [showAddForm, setShowAddForm] = useState(false);
   const [onlyMyPeriods, setOnlyMyPeriods] = useState(false);
+  const [fullScheduleMode, setFullScheduleMode] = useState(false);
 
   // Create form state
   const [dayOfWeek, setDayOfWeek] = useState<DayOfWeek>('MONDAY');
@@ -51,7 +54,7 @@ export function TimetablePage() {
   const [pendingDelete, setPendingDelete] = useState<TimetableSlotSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const visibleSlots = onlyMyPeriods ? slots.filter((s) => s.isMySlot) : slots;
+  const displayedSlots = fullScheduleMode ? mySchedule : onlyMyPeriods ? slots.filter((s) => s.isMySlot) : slots;
   const mySlotCount = slots.filter((s) => s.isMySlot).length;
 
   async function handleCreate(e: FormEvent) {
@@ -211,7 +214,7 @@ export function TimetablePage() {
           }
           actions={
             <div className="d-flex flex-wrap align-items-center gap-2">
-              {classes.length > 0 && (
+              {classes.length > 0 && !fullScheduleMode && (
                 <select
                   className="form-select form-select-sm w-auto"
                   value={selectedClassId}
@@ -225,17 +228,33 @@ export function TimetablePage() {
                   ))}
                 </select>
               )}
-              {isTeacher && (
+              {isTeacher && !fullScheduleMode && (
                 <button
                   type="button"
                   className={`btn btn-sm ${onlyMyPeriods ? 'btn-primary' : 'btn-outline-primary'}`}
                   onClick={() => setOnlyMyPeriods((prev) => !prev)}
                 >
                   <i className="bi bi-person-check me-1" />
-                  {onlyMyPeriods ? 'Showing My Periods' : `My Teaching Periods (${mySlotCount})`}
+                  {onlyMyPeriods ? 'Showing My Periods' : `My Class Periods (${mySlotCount})`}
                 </button>
               )}
-              {canManage && !showAddForm && selectedClassId && (
+              {isTeacher && (
+                <button
+                  type="button"
+                  className={`btn btn-sm ${fullScheduleMode ? 'btn-primary' : 'btn-outline-secondary'}`}
+                  onClick={() => {
+                    const next = !fullScheduleMode;
+                    setFullScheduleMode(next);
+                    if (next) {
+                      void loadMySchedule().catch(notifyError);
+                    }
+                  }}
+                >
+                  <i className="bi bi-calendar3-week me-1" />
+                  {fullScheduleMode ? 'Back to Class View' : 'My Full Weekly Schedule'}
+                </button>
+              )}
+              {canManage && !showAddForm && selectedClassId && !fullScheduleMode && (
                 <Button variant="primary" onClick={() => setShowAddForm(true)}>
                   <i className="bi bi-plus-lg me-1" />
                   Add Period
@@ -244,23 +263,25 @@ export function TimetablePage() {
             </div>
           }
         >
-          {classes.length === 0 ? (
+          {classes.length === 0 && !fullScheduleMode ? (
             <p className="text-muted mb-0">No class timetable available yet.</p>
-          ) : visibleSlots.length === 0 ? (
+          ) : displayedSlots.length === 0 ? (
             <p className="text-muted mb-0">
-              {onlyMyPeriods
-                ? 'You have no teaching periods assigned in this class.'
-                : 'No timetable periods scheduled for this class yet.'}
+              {fullScheduleMode
+                ? 'You have no teaching periods scheduled across any class yet.'
+                : onlyMyPeriods
+                  ? 'You have no teaching periods assigned in this class.'
+                  : 'No timetable periods scheduled for this class yet.'}
             </p>
           ) : (
             <div className="row g-3">
               {DAYS.map((day) => {
-                const daySlots = visibleSlots.filter((s) => s.dayOfWeek === day.value);
+                const daySlots = displayedSlots.filter((s) => s.dayOfWeek === day.value);
                 if (daySlots.length === 0) return null;
                 return (
                   <div className="col-12" key={day.value}>
                     <div className="border rounded overflow-hidden">
-                      <div className="bg-light px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
+                      <div className="bg-light-subtle px-3 py-2 border-bottom d-flex justify-content-between align-items-center">
                         <span className="fw-semibold">{day.label}</span>
                         <Badge tone="blue">{daySlots.length} periods</Badge>
                       </div>
@@ -270,22 +291,26 @@ export function TimetablePage() {
                             <tr>
                               <th>Period</th>
                               <th>Time</th>
+                              {fullScheduleMode && <th>Class</th>}
                               <th>Subject</th>
                               <th>Teacher</th>
                               <th>Room</th>
-                              {canManage && <th>Action</th>}
+                              {canManage && !fullScheduleMode && <th>Action</th>}
                             </tr>
                           </thead>
                           <tbody>
                             {daySlots.map((slot) => (
-                              <tr key={slot.id} className={slot.isMySlot ? 'table-primary' : undefined}>
+                              <tr key={slot.id} className={slot.isMySlot && !fullScheduleMode ? 'table-primary' : undefined}>
                                 <td className="fw-semibold">P{slot.periodNo}</td>
                                 <td className="text-nowrap small">
                                   {slot.startTime} – {slot.endTime}
                                 </td>
+                                {fullScheduleMode && (
+                                  <td className="fw-medium">{slot.className}</td>
+                                )}
                                 <td className="fw-semibold">
                                   {slot.subjectName}
-                                  {slot.isMySlot && (
+                                  {slot.isMySlot && !fullScheduleMode && (
                                     <span className="ms-2">
                                       <Badge tone="green">My Class</Badge>
                                     </span>
@@ -293,7 +318,7 @@ export function TimetablePage() {
                                 </td>
                                 <td>{slot.teacherName ?? <span className="text-muted small">Unassigned</span>}</td>
                                 <td>{slot.room ?? <span className="text-muted small">—</span>}</td>
-                                {canManage && (
+                                {canManage && !fullScheduleMode && (
                                   <td>
                                     <button
                                       type="button"

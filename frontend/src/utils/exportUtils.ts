@@ -81,3 +81,90 @@ export function printFeeReceipt(bill: PrintableFeeReceipt, schoolName: string): 
   win.focus();
   win.print();
 }
+
+export interface PrintableReportSummary {
+  studentName: string;
+  rollNumber: string;
+  className: string;
+  examName: string;
+  totalObtained: number;
+  totalMax: number;
+  overallPct: number;
+  overallGrade: string;
+}
+
+export interface PrintableReportSubject {
+  subjectName: string;
+  marksObtained: number;
+  maxMarks: number;
+  pct: number;
+  grade: string;
+  remarks: string | null;
+}
+
+export function printReportCard(
+  summary: PrintableReportSummary,
+  subjects: PrintableReportSubject[],
+  schoolName: string,
+): void {
+  const rowsHtml = subjects
+    .map(
+      (s) =>
+        `<tr>
+          <td>${escapeHtml(s.subjectName)}</td>
+          <td align="right">${s.marksObtained}</td>
+          <td align="right">${s.maxMarks}</td>
+          <td align="right">${s.pct}%</td>
+          <td align="center"><strong>${escapeHtml(s.grade)}</strong></td>
+          <td>${escapeHtml(s.remarks || '—')}</td>
+        </tr>`,
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Report Card - ${escapeHtml(summary.studentName)}</title></head>
+<body>
+  <h2>${escapeHtml(schoolName)}</h2>
+  <p><strong>STUDENT PROGRESS REPORT CARD &middot; ${escapeHtml(summary.examName)}</strong></p>
+  <hr />
+  <p>
+    <strong>Student:</strong> ${escapeHtml(summary.studentName)} &nbsp;|&nbsp;
+    <strong>Roll #:</strong> ${escapeHtml(summary.rollNumber)} &nbsp;|&nbsp;
+    <strong>Class:</strong> ${escapeHtml(summary.className)}
+  </p>
+  <table border="1" cellspacing="0" cellpadding="8" width="100%">
+    <thead>
+      <tr>
+        <th align="left">Subject</th>
+        <th align="right">Obtained</th>
+        <th align="right">Max Marks</th>
+        <th align="right">%</th>
+        <th align="center">Grade</th>
+        <th align="left">Remarks</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>
+      <tr>
+        <th>Total / Overall</th>
+        <th align="right">${summary.totalObtained}</th>
+        <th align="right">${summary.totalMax}</th>
+        <th align="right">${summary.overallPct}%</th>
+        <th align="center">${escapeHtml(summary.overallGrade)}</th>
+        <th></th>
+      </tr>
+    </tfoot>
+  </table>
+  <p><small>Generated on ${escapeHtml(new Date().toLocaleDateString('en-IN'))}.</small></p>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=820,height=680');
+  if (!win) return;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  win.print();
+}

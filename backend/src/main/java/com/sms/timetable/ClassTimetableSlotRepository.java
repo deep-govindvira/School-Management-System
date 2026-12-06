@@ -10,5 +10,9 @@ public interface ClassTimetableSlotRepository extends JpaRepository<ClassTimetab
 
     List<ClassTimetableSlot> findByClassIdInOrderByPeriodNoAsc(List<UUID> classIds);
 
+    List<ClassTimetableSlot> findByTeacherUserIdOrderByPeriodNoAsc(UUID teacherUserId);
+
     boolean existsByClassIdAndDayOfWeekAndPeriodNo(UUID classId, String dayOfWeek, int periodNo);
+
+    boolean existsByTeacherUserIdAndDayOfWeekAndPeriodNo(UUID teacherUserId, String dayOfWeek, int periodNo);
 }

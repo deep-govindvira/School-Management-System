@@ -80,4 +80,49 @@ class TenantIsolationRlsTest {
                 orphanTenantId, "orphan-school", "Orphan School"))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
+
+    @Test
+    void allV2ThroughV5SchoolModulesEnforceStrictRlsIsolation() throws Throwable {
+        List<String> tenantScopedTables = List.of(
+                "school_classes",
+                "school_notices",
+                "audit_logs",
+                "student_enrollments",
+                "class_timetable_slots",
+                "attendance_records",
+                "fee_bills",
+                "library_books",
+                "library_loans",
+                "exam_marks",
+                "class_assignments",
+                "leave_requests",
+                "school_events"
+        );
+
+        for (String table : tenantScopedTables) {
+            Integer nalandaCount = ScopedValue.where(TenantContext.TENANT_ID, NALANDA_ID)
+                    .call(() -> jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class));
+            assertThat(nalandaCount)
+                    .as("Nalanda seeded row count for %s", table)
+                    .isGreaterThanOrEqualTo(1);
+
+            Integer unboundCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM " + table, Integer.class);
+            assertThat(unboundCount)
+                    .as("Unbound context must return 0 rows for %s", table)
+                    .isZero();
+        }
+
+        // Nalanda audit/events/marks must never appear when bound to Takshashila
+        Integer takEvents = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
+                .call(() -> jdbcTemplate.queryForObject("SELECT COUNT(*) FROM school_events", Integer.class));
+        assertThat(takEvents).isZero();
+
+        Integer takMarks = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
+                .call(() -> jdbcTemplate.queryForObject("SELECT COUNT(*) FROM exam_marks", Integer.class));
+        assertThat(takMarks).isZero();
+
+        Integer takLeaves = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
+                .call(() -> jdbcTemplate.queryForObject("SELECT COUNT(*) FROM leave_requests", Integer.class));
+        assertThat(takLeaves).isZero();
+    }
 }
