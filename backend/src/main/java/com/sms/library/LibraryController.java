@@ -34,6 +34,12 @@ public class LibraryController {
         return libraryService.addBook(req);
     }
 
+    @PutMapping("/books/{bookId}")
+    @PreAuthorize("hasAnyRole('LIBRARIAN', 'SCHOOL_ADMIN', 'PRINCIPAL')")
+    public BookSummary updateBook(@PathVariable UUID bookId, @Valid @RequestBody UpdateBookRequest req) {
+        return libraryService.updateBook(bookId, req);
+    }
+
     @DeleteMapping("/books/{bookId}")
     @PreAuthorize("hasAnyRole('LIBRARIAN', 'SCHOOL_ADMIN', 'PRINCIPAL')")
     public ResponseEntity<Void> deleteBook(@PathVariable UUID bookId) {
@@ -55,6 +61,12 @@ public class LibraryController {
 
     public record AddBookRequest(
             @NotBlank String isbn,
+            @NotBlank String title,
+            @NotBlank String author,
+            @Min(1) int totalCopies
+    ) {}
+
+    public record UpdateBookRequest(
             @NotBlank String title,
             @NotBlank String author,
             @Min(1) int totalCopies

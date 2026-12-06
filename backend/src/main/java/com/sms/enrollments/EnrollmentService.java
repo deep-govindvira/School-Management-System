@@ -159,6 +159,60 @@ public class EnrollmentService {
     }
 
     @Transactional
+    public EnrollmentController.BulkEnrollResult bulkEnroll(EnrollmentController.BulkEnrollRequest req) {
+        UUID tenantId = TenantContext.requireTenantId();
+        List<SchoolClass> allClasses = classRepository.findAllByOrderByAcademicYearDescGradeNameAscSectionNameAsc();
+        Map<String, SchoolClass> classByLabel = new java.util.HashMap<>();
+        for (SchoolClass sc : allClasses) {
+            classByLabel.put((sc.getGradeName() + " - " + sc.getSectionName() + " (" + sc.getAcademicYear() + ")").toLowerCase(), sc);
+            classByLabel.putIfAbsent((sc.getGradeName() + " - " + sc.getSectionName()).toLowerCase(), sc);
+        }
+
+        int count = 0;
+        for (EnrollmentController.BulkEnrollRow row : req.items()) {
+            String studentEmail = row.studentEmail().trim().toLowerCase();
+            User student = userRepository.findByEmail(studentEmail)
+                    .orElseThrow(() -> new DomainNotFoundException("Student email not found: " + row.studentEmail()));
+            requireActiveUserWithRole(student.getId(), "STUDENT");
+
+            SchoolClass sc = classByLabel.get(row.classLabel().trim().toLowerCase());
+            if (sc == null) {
+                throw new DomainNotFoundException("Class not found for label: " + row.classLabel());
+            }
+
+            User parent = null;
+            if (row.parentEmail() != null && !row.parentEmail().isBlank()) {
+                parent = userRepository.findByEmail(row.parentEmail().trim().toLowerCase())
+                        .orElseThrow(() -> new DomainNotFoundException("Parent email not found: " + row.parentEmail()));
+                requireActiveUserWithRole(parent.getId(), "PARENT");
+            }
+
+            String roll = row.rollNumber().trim();
+            if (enrollmentRepository.existsByStudentUserId(student.getId())) {
+                throw new DomainConflictException(student.getFullName() + " is already enrolled in a class");
+            }
+            if (enrollmentRepository.existsByClassIdAndRollNumberIgnoreCase(sc.getId(), roll)) {
+                throw new DomainConflictException("Roll number " + roll + " is already taken in " + sc.getGradeName() + "-" + sc.getSectionName());
+            }
+
+            StudentEnrollment en = new StudentEnrollment();
+            en.setId(UUID.randomUUID());
+            en.setTenantId(tenantId);
+            en.setClassId(sc.getId());
+            en.setStudentUserId(student.getId());
+            en.setParentUserId(parent != null ? parent.getId() : null);
+            en.setRollNumber(roll);
+            en.setUpdatedAt(OffsetDateTime.now());
+            enrollmentRepository.saveAndFlush(en);
+            count++;
+        }
+
+        auditService.record("STUDENTS_BULK_ENROLLED", "ENROLLMENT", "BULK",
+                "Bulk enrolled " + count + " student(s) via CSV");
+        return new EnrollmentController.BulkEnrollResult(count);
+    }
+
+    @Transactional
     public void removeEnrollment(UUID id) {
         StudentEnrollment en = enrollmentRepository.findById(id)
                 .orElseThrow(() -> new DomainNotFoundException("Enrollment not found"));

@@ -13,6 +13,12 @@ export const authService = {
 
   me: () => httpRequest<MeResponse>('/api/v1/me'),
 
+  updateOwnProfile: (fullName: string, phone: string) =>
+    httpRequest<MeResponse>('/api/v1/me', {
+      method: 'PUT',
+      body: JSON.stringify({ fullName, phone: phone.trim() || null }),
+    }),
+
   changeOwnPassword: (currentPassword: string, newPassword: string) =>
     httpRequest<void>('/api/v1/me/password', {
       method: 'PUT',

@@ -99,7 +99,8 @@ class TenantIsolationRlsTest {
                 "school_events",
                 "student_remarks",
                 "school_subjects",
-                "fee_templates"
+                "fee_templates",
+                "support_tickets"
         );
 
         for (String table : tenantScopedTables) {

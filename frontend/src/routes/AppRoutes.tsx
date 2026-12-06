@@ -6,7 +6,7 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { AssignmentsPage } from '../features/assignments';
 import { AttendancePage } from '../features/attendance';
 import { AuditPage } from '../features/audit';
-import { ChangePasswordModal, useAuth } from '../features/auth';
+import { ChangePasswordModal, EditProfileModal, useAuth } from '../features/auth';
 import { CatalogPage } from '../features/catalog';
 import { ClassesPage } from '../features/classes';
 import { DashboardPage } from '../features/dashboard';
@@ -20,6 +20,7 @@ import { NoticesPage } from '../features/notices';
 import { PlatformPage } from '../features/platform';
 import { RemarksPage } from '../features/remarks';
 import { SchoolUsersPage } from '../features/schoolUsers';
+import { TicketsPage } from '../features/tickets';
 import { TimetablePage } from '../features/timetable';
 import { useWorkspace } from '../store/workspaceStore';
 import type { AppTab } from '../types/common';
@@ -42,6 +43,7 @@ const VALID_TABS: AppTab[] = [
   'catalog',
   'calendar',
   'notices',
+  'tickets',
   'audit',
 ];
 
@@ -54,6 +56,7 @@ export function AppRoutes() {
   const { me, logout, hasRole } = useAuth();
   const { banner, clearBanner } = useWorkspace();
   const [activeTab, setActiveTab] = useState<AppTab>(() => tabFromHash());
+  const [editProfileOpen, setEditProfileOpen] = useState(false);
   const [changePassOpen, setChangePassOpen] = useState(false);
 
   useEffect(() => {
@@ -70,6 +73,7 @@ export function AppRoutes() {
 
   const handleLogout = () => {
     clearBanner();
+    setEditProfileOpen(false);
     setChangePassOpen(false);
     setActiveTab('dashboard');
     logout();
@@ -85,6 +89,7 @@ export function AppRoutes() {
               activeTab={activeTab}
               hasRole={hasRole}
               onSelectTab={selectTab}
+              onEditProfile={() => setEditProfileOpen(true)}
               onChangePassword={() => setChangePassOpen(true)}
               onLogout={handleLogout}
             />
@@ -106,6 +111,7 @@ export function AppRoutes() {
                   {activeTab === 'dashboard' && (
                     <DashboardPage
                       onNavigate={selectTab}
+                      onEditProfile={() => setEditProfileOpen(true)}
                       onChangePassword={() => setChangePassOpen(true)}
                     />
                   )}
@@ -240,6 +246,22 @@ export function AppRoutes() {
                     </ProtectedRoute>
                   )}
 
+                  {activeTab === 'tickets' && (
+                    <ProtectedRoute
+                      requiredAnyRoles={[
+                        'SCHOOL_ADMIN',
+                        'PRINCIPAL',
+                        'TEACHER',
+                        'ACCOUNTANT',
+                        'LIBRARIAN',
+                        'PARENT',
+                        'STUDENT',
+                      ]}
+                    >
+                      <TicketsPage />
+                    </ProtectedRoute>
+                  )}
+
                   {activeTab === 'audit' && (
                     <ProtectedRoute requiredAnyRoles={['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL']}>
                       <AuditPage />
@@ -252,6 +274,7 @@ export function AppRoutes() {
             </div>
           </div>
 
+          <EditProfileModal open={editProfileOpen} onClose={() => setEditProfileOpen(false)} />
           <ChangePasswordModal open={changePassOpen} onClose={() => setChangePassOpen(false)} />
         </div>
       )}

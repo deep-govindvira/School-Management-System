@@ -2,6 +2,7 @@ package com.sms.enrollments;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -32,6 +33,12 @@ public class EnrollmentController {
         return enrollmentService.enrollStudent(req);
     }
 
+    @PostMapping("/bulk")
+    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')")
+    public BulkEnrollResult bulkEnroll(@Valid @RequestBody BulkEnrollRequest req) {
+        return enrollmentService.bulkEnroll(req);
+    }
+
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')")
     public EnrollmentSummary updateEnrollment(
@@ -53,6 +60,17 @@ public class EnrollmentController {
             UUID parentUserId,
             @NotBlank String rollNumber
     ) {}
+
+    public record BulkEnrollRow(
+            @NotBlank String studentEmail,
+            @NotBlank String classLabel,
+            @NotBlank String rollNumber,
+            String parentEmail
+    ) {}
+
+    public record BulkEnrollRequest(@NotEmpty List<@Valid BulkEnrollRow> items) {}
+
+    public record BulkEnrollResult(int enrolledCount) {}
 
     public record UpdateEnrollmentRequest(
             @NotNull UUID classId,

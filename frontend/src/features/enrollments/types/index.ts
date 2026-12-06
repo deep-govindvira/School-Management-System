@@ -43,3 +43,14 @@ export interface UpdateEnrollmentPayload {
   parentUserId: string | null;
   rollNumber: string;
 }
+
+export interface BulkEnrollRowPayload {
+  studentEmail: string;
+  classLabel: string;
+  rollNumber: string;
+  parentEmail: string | null;
+}
+
+export interface BulkEnrollPayload {
+  items: BulkEnrollRowPayload[];
+}

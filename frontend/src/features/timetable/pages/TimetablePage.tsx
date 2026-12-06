@@ -5,6 +5,7 @@ import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { printTimetable } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { catalogService } from '../../catalog/services/catalogService';
 import type { SubjectSummary } from '../../catalog/types';
@@ -21,7 +22,7 @@ const DAYS: { value: DayOfWeek; label: string }[] = [
 ];
 
 export function TimetablePage() {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const { notifyError } = useWorkspace();
   const {
     selectedClassId,
@@ -269,6 +270,25 @@ export function TimetablePage() {
                 >
                   <i className="bi bi-calendar3-week me-1" />
                   {fullScheduleMode ? 'Back to Class View' : 'My Full Weekly Schedule'}
+                </button>
+              )}
+              {displayedSlots.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={() =>
+                    printTimetable(
+                      fullScheduleMode
+                        ? `Weekly Teaching Schedule — ${me?.fullName ?? 'Teacher'}`
+                        : `Weekly Class Timetable — ${displayedSlots[0].className}`,
+                      displayedSlots,
+                      me?.tenant.name ?? 'School Timetable',
+                      fullScheduleMode,
+                    )
+                  }
+                >
+                  <i className="bi bi-printer me-1" />
+                  Print
                 </button>
               )}
               {canManage && !showAddForm && selectedClassId && !fullScheduleMode && (

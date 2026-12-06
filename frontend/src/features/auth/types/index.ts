@@ -23,6 +23,7 @@ export interface MeResponse {
   userId: string;
   email: string;
   fullName: string;
+  phone: string | null;
   roles: string[];
   tenant: TenantSummary;
   systemRoles: RoleSummary[];

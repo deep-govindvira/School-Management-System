@@ -19,6 +19,7 @@ export function LibraryPage() {
     borrowers,
     loading,
     addBook,
+    updateBook,
     deleteBook,
     issueLoan,
     returnLoan,
@@ -28,6 +29,7 @@ export function LibraryPage() {
   const today = new Date().toISOString().slice(0, 10);
 
   const [activeView, setActiveView] = useState<'CATALOG' | 'LOANS'>('CATALOG');
+  const [loanFilter, setLoanFilter] = useState<'ALL' | 'ISSUED' | 'OVERDUE' | 'RETURNED'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddBook, setShowAddBook] = useState(false);
   const [showIssueLoan, setShowIssueLoan] = useState(false);
@@ -42,6 +44,10 @@ export function LibraryPage() {
   const [bookId, setBookId] = useState('');
   const [borrowerUserId, setBorrowerUserId] = useState('');
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10));
+
+  // Edit book modal
+  const [editingBook, setEditingBook] = useState<BookSummary | null>(null);
+  const [savingBookEdit, setSavingBookEdit] = useState(false);
 
   // Delete book modal
   const [pendingDelete, setPendingDelete] = useState<BookSummary | null>(null);
@@ -58,6 +64,9 @@ export function LibraryPage() {
   });
 
   const filteredLoans = loans.filter((l) => {
+    if (loanFilter === 'ISSUED' && l.status !== 'ISSUED') return false;
+    if (loanFilter === 'RETURNED' && l.status !== 'RETURNED') return false;
+    if (loanFilter === 'OVERDUE' && !(l.status === 'ISSUED' && l.dueDate < today)) return false;
     if (!query) return true;
     return (
       l.bookTitle.toLowerCase().includes(query) ||
@@ -66,6 +75,24 @@ export function LibraryPage() {
       l.borrowerEmail.toLowerCase().includes(query)
     );
   });
+
+  async function handleSaveBookEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editingBook) return;
+    setSavingBookEdit(true);
+    try {
+      await updateBook(editingBook.id, {
+        title: editingBook.title,
+        author: editingBook.author,
+        totalCopies: editingBook.totalCopies,
+      });
+      setEditingBook(null);
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setSavingBookEdit(false);
+    }
+  }
 
   const availableBooks = books.filter((b) => b.availableCopies > 0);
   const activeLoansCount = loans.filter((l) => l.status === 'ISSUED').length;
@@ -337,17 +364,32 @@ export function LibraryPage() {
               </li>
             </ul>
 
-            <div className="input-group w-auto">
-              <span className="input-group-text">
-                <i className="bi bi-search" />
-              </span>
-              <input
-                type="search"
-                className="form-control"
-                placeholder="Search books or borrowers..."
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-              />
+            <div className="d-flex flex-wrap gap-2">
+              {activeView === 'LOANS' && (
+                <select
+                  className="form-select form-select-sm w-auto"
+                  value={loanFilter}
+                  onChange={(e) => setLoanFilter(e.target.value as 'ALL' | 'ISSUED' | 'OVERDUE' | 'RETURNED')}
+                  aria-label="Filter library loans"
+                >
+                  <option value="ALL">All Loans</option>
+                  <option value="ISSUED">Active Only</option>
+                  <option value="OVERDUE">Overdue Only</option>
+                  <option value="RETURNED">Returned Only</option>
+                </select>
+              )}
+              <div className="input-group w-auto">
+                <span className="input-group-text">
+                  <i className="bi bi-search" />
+                </span>
+                <input
+                  type="search"
+                  className="form-control"
+                  placeholder="Search books or borrowers..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
@@ -379,13 +421,23 @@ export function LibraryPage() {
                         </td>
                         {canManage && (
                           <td>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => setPendingDelete(book)}
-                            >
-                              <i className="bi bi-trash" />
-                            </button>
+                            <div className="d-flex gap-1">
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-secondary"
+                                onClick={() => setEditingBook({ ...book })}
+                              >
+                                <i className="bi bi-pencil me-1" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => setPendingDelete(book)}
+                              >
+                                <i className="bi bi-trash" />
+                              </button>
+                            </div>
                           </td>
                         )}
                       </tr>
@@ -457,6 +509,59 @@ export function LibraryPage() {
             </div>
           )}
         </Card>
+      )}
+
+      {editingBook && (
+        <div className="modal d-block bg-dark bg-opacity-50" tabIndex={-1} role="dialog" aria-modal="true">
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow">
+              <form onSubmit={handleSaveBookEdit}>
+                <div className="modal-header">
+                  <h5 className="modal-title fw-semibold">
+                    <i className="bi bi-pencil-square text-primary me-2" />
+                    Edit Book — {editingBook.isbn}
+                  </h5>
+                  <button type="button" className="btn-close" onClick={() => setEditingBook(null)} />
+                </div>
+                <div className="modal-body d-flex flex-column gap-3">
+                  <Input
+                    label="Book Title"
+                    value={editingBook.title}
+                    onChange={(e) => setEditingBook({ ...editingBook, title: e.target.value })}
+                    required
+                  />
+                  <Input
+                    label="Author"
+                    value={editingBook.author}
+                    onChange={(e) => setEditingBook({ ...editingBook, author: e.target.value })}
+                    required
+                  />
+                  <Input
+                    label="Total Copies"
+                    type="number"
+                    min={1}
+                    value={editingBook.totalCopies}
+                    onChange={(e) => setEditingBook({ ...editingBook, totalCopies: Number(e.target.value) })}
+                    required
+                  />
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary"
+                    onClick={() => setEditingBook(null)}
+                    disabled={savingBookEdit}
+                  >
+                    Cancel
+                  </button>
+                  <button type="submit" className="btn btn-primary" disabled={savingBookEdit}>
+                    {savingBookEdit ? 'Saving...' : 'Save Changes'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
       )}
 
       {pendingDelete && (

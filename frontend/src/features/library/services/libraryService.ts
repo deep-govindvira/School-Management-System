@@ -5,6 +5,7 @@ import type {
   IssueLoanPayload,
   LibraryOverview,
   LoanSummary,
+  UpdateBookPayload,
 } from '../types';
 
 export const libraryService = {
@@ -13,6 +14,12 @@ export const libraryService = {
   addBook: (payload: AddBookPayload) =>
     httpRequest<BookSummary>('/api/v1/school/library/books', {
       method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  updateBook: (bookId: string, payload: UpdateBookPayload) =>
+    httpRequest<BookSummary>(`/api/v1/school/library/books/${bookId}`, {
+      method: 'PUT',
       body: JSON.stringify(payload),
     }),
 

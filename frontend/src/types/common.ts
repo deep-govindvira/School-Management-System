@@ -22,6 +22,7 @@ export type AppTab =
   | 'catalog'
   | 'calendar'
   | 'notices'
+  | 'tickets'
   | 'audit';
 
 export interface AuthSession {

@@ -7,6 +7,7 @@ import type {
   BorrowerOption,
   IssueLoanPayload,
   LoanSummary,
+  UpdateBookPayload,
 } from '../types';
 
 export function useLibrary() {
@@ -38,6 +39,12 @@ export function useLibrary() {
     await load();
   };
 
+  const updateBook = async (bookId: string, payload: UpdateBookPayload) => {
+    const updated = await libraryService.updateBook(bookId, payload);
+    notify('success', `Updated '${updated.title}' (${updated.totalCopies} copies)`);
+    await load();
+  };
+
   const deleteBook = async (bookId: string, title: string) => {
     await libraryService.deleteBook(bookId);
     notify('success', `Removed '${title}' from catalog`);
@@ -62,6 +69,7 @@ export function useLibrary() {
     borrowers,
     loading,
     addBook,
+    updateBook,
     deleteBook,
     issueLoan,
     returnLoan,

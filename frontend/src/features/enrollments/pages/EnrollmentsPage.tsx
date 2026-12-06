@@ -1,17 +1,17 @@
-import { useState, type FormEvent } from 'react';
+import { useState, type ChangeEvent, type FormEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
-import { downloadCsv } from '../../../utils/exportUtils';
+import { downloadCsv, parseCsvText, printEnrollmentSlip } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useEnrollments } from '../hooks/useEnrollments';
-import type { EnrollmentSummary } from '../types';
+import type { BulkEnrollRowPayload, EnrollmentSummary } from '../types';
 
 export function EnrollmentsPage() {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const { notifyError } = useWorkspace();
   const {
     enrollments,
@@ -20,6 +20,7 @@ export function EnrollmentsPage() {
     parents,
     loading,
     createEnrollment,
+    bulkEnroll,
     updateEnrollment,
     deleteEnrollment,
   } = useEnrollments();
@@ -108,6 +109,34 @@ export function EnrollmentsPage() {
       notifyError(err);
     } finally {
       setDeleting(false);
+    }
+  }
+
+  async function handleBulkCsvUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseCsvText(text);
+      if (rows.length < 2) {
+        throw new Error('CSV must include a header row and at least one enrollment row');
+      }
+      const items: BulkEnrollRowPayload[] = rows
+        .slice(1)
+        .filter((cols) => cols[0] && cols[1] && cols[2])
+        .map((cols) => ({
+          studentEmail: cols[0].trim(),
+          classLabel: cols[1].trim(),
+          rollNumber: cols[2].trim(),
+          parentEmail: cols[3]?.trim() || null,
+        }));
+      if (items.length === 0) {
+        throw new Error('No complete rows found (Student Email, Class Label, Roll Number required)');
+      }
+      await bulkEnroll({ items });
+    } catch (err) {
+      notifyError(err);
     }
   }
 
@@ -244,6 +273,14 @@ export function EnrollmentsPage() {
                         </div>
                       )}
                     </div>
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary mt-3"
+                      onClick={() => printEnrollmentSlip(item, me?.tenant.name ?? 'School Enrollment')}
+                    >
+                      <i className="bi bi-printer me-1" />
+                      Print ID Slip
+                    </button>
                   </div>
                 </div>
               ))}
@@ -260,6 +297,39 @@ export function EnrollmentsPage() {
           }
           actions={
             <div className="d-flex flex-wrap align-items-center gap-2">
+              {canManage && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() => {
+                      const sampleClass = classes[0]?.label ?? 'Class X - A (2026-2027)';
+                      const sampleRows =
+                        unenrolledStudents.length > 0
+                          ? unenrolledStudents.map((s, idx) => [
+                              s.email,
+                              sampleClass,
+                              `NEW-${String(idx + 1).padStart(2, '0')}`,
+                              '',
+                            ])
+                          : [['student@school.edu.in', sampleClass, '10A-02', 'parent@school.edu.in']];
+                      downloadCsv(
+                        'bulk-enrollment-template.csv',
+                        ['Student Email', 'Class Label', 'Roll Number', 'Parent Email (Optional)'],
+                        sampleRows,
+                      );
+                    }}
+                  >
+                    <i className="bi bi-file-earmark-spreadsheet me-1" />
+                    Template CSV
+                  </button>
+                  <label className="btn btn-sm btn-outline-primary mb-0">
+                    <i className="bi bi-upload me-1" />
+                    Bulk Enroll CSV
+                    <input type="file" accept=".csv,text/csv" className="d-none" onChange={handleBulkCsvUpload} />
+                  </label>
+                </>
+              )}
               {filteredEnrollments.length > 0 && (
                 <button
                   type="button"
@@ -341,7 +411,7 @@ export function EnrollmentsPage() {
                     <th>Class</th>
                     <th>Class Teacher</th>
                     <th>Linked Parent</th>
-                    {canManage && <th>Actions</th>}
+                    <th>Actions</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -371,27 +441,37 @@ export function EnrollmentsPage() {
                           <Badge tone="amber">No Parent Linked</Badge>
                         )}
                       </td>
-                      {canManage && (
-                        <td>
-                          <div className="d-flex gap-1">
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-secondary"
-                              onClick={() => setEditing({ ...item })}
-                            >
-                              <i className="bi bi-pencil me-1" />
-                              Edit
-                            </button>
-                            <button
-                              type="button"
-                              className="btn btn-sm btn-outline-danger"
-                              onClick={() => setPendingDelete(item)}
-                            >
-                              <i className="bi bi-trash" />
-                            </button>
-                          </div>
-                        </td>
-                      )}
+                      <td>
+                        <div className="d-flex gap-1">
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary"
+                            onClick={() => printEnrollmentSlip(item, me?.tenant.name ?? 'School Enrollment')}
+                            title="Print Student ID Slip"
+                          >
+                            <i className="bi bi-printer" />
+                          </button>
+                          {canManage && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-secondary"
+                                onClick={() => setEditing({ ...item })}
+                              >
+                                <i className="bi bi-pencil me-1" />
+                                Edit
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-danger"
+                                onClick={() => setPendingDelete(item)}
+                              >
+                                <i className="bi bi-trash" />
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

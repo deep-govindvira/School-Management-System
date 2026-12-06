@@ -214,3 +214,109 @@ export function printReportCard(
   win.focus();
   win.print();
 }
+
+export interface PrintableTimetableSlot {
+  dayOfWeek: string;
+  periodNo: number;
+  startTime: string;
+  endTime: string;
+  className: string;
+  subjectName: string;
+  teacherName: string | null;
+  room: string | null;
+}
+
+export function printTimetable(
+  title: string,
+  slots: PrintableTimetableSlot[],
+  schoolName: string,
+  includeClassColumn = false,
+): void {
+  const rowsHtml = slots
+    .map(
+      (s) =>
+        `<tr>
+          <td>${escapeHtml(s.dayOfWeek)}</td>
+          <td align="center">P${s.periodNo}</td>
+          <td>${escapeHtml(s.startTime)} &ndash; ${escapeHtml(s.endTime)}</td>
+          ${includeClassColumn ? `<td>${escapeHtml(s.className)}</td>` : ''}
+          <td><strong>${escapeHtml(s.subjectName)}</strong></td>
+          <td>${escapeHtml(s.teacherName || 'Unassigned')}</td>
+          <td>${escapeHtml(s.room || '—')}</td>
+        </tr>`,
+    )
+    .join('');
+
+  const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>${escapeHtml(title)}</title></head>
+<body>
+  <h2>${escapeHtml(schoolName)}</h2>
+  <p><strong>${escapeHtml(title)}</strong></p>
+  <hr />
+  <table border="1" cellspacing="0" cellpadding="8" width="100%">
+    <thead>
+      <tr>
+        <th align="left">Day</th>
+        <th align="center">Period</th>
+        <th align="left">Timing</th>
+        ${includeClassColumn ? '<th align="left">Class</th>' : ''}
+        <th align="left">Subject</th>
+        <th align="left">Teacher</th>
+        <th align="left">Room</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <p><small>Printed on ${escapeHtml(new Date().toLocaleDateString('en-IN'))}.</small></p>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=860,height=680');
+  if (!win) return;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  win.print();
+}
+
+export interface PrintableEnrollmentSlip {
+  rollNumber: string;
+  studentName: string;
+  studentEmail: string;
+  className: string;
+  academicYear: string;
+  classTeacherName: string | null;
+  parentName: string | null;
+  parentEmail: string | null;
+}
+
+export function printEnrollmentSlip(item: PrintableEnrollmentSlip, schoolName: string): void {
+  const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>Student ID Slip - ${escapeHtml(item.rollNumber)}</title></head>
+<body>
+  <h2>${escapeHtml(schoolName)}</h2>
+  <p><strong>STUDENT ENROLLMENT &amp; IDENTITY SLIP (${escapeHtml(item.academicYear)})</strong></p>
+  <hr />
+  <table border="1" cellspacing="0" cellpadding="8" width="100%">
+    <tr><th align="left">Roll Number</th><td><strong>${escapeHtml(item.rollNumber)}</strong></td></tr>
+    <tr><th align="left">Student Name</th><td>${escapeHtml(item.studentName)}</td></tr>
+    <tr><th align="left">Student Email</th><td>${escapeHtml(item.studentEmail)}</td></tr>
+    <tr><th align="left">Class &amp; Section</th><td>${escapeHtml(item.className)}</td></tr>
+    <tr><th align="left">Class Teacher</th><td>${escapeHtml(item.classTeacherName || 'Unassigned')}</td></tr>
+    <tr><th align="left">Linked Parent / Guardian</th><td>${escapeHtml(item.parentName ? `${item.parentName} (${item.parentEmail || ''})` : 'Not Linked')}</td></tr>
+  </table>
+  <p><small>Computer-generated school enrollment card.</small></p>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=720,height=560');
+  if (!win) return;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  win.print();
+}

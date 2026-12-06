@@ -97,6 +97,29 @@ public class LibraryService {
     }
 
     @Transactional
+    public LibraryController.BookSummary updateBook(UUID bookId, LibraryController.UpdateBookRequest req) {
+        LibraryBook book = bookRepository.findById(bookId)
+                .orElseThrow(() -> new DomainNotFoundException("Book not found"));
+        long issuedCount = loanRepository.countByBookIdAndStatus(bookId, "ISSUED");
+        if (req.totalCopies() < issuedCount) {
+            throw new DomainConflictException(
+                    "Total copies (" + req.totalCopies() + ") cannot be less than currently issued copies (" + issuedCount + ")");
+        }
+        book.setTitle(req.title().trim());
+        book.setAuthor(req.author().trim());
+        book.setTotalCopies(req.totalCopies());
+        book.setAvailableCopies(req.totalCopies() - (int) issuedCount);
+        LibraryBook saved = bookRepository.save(book);
+
+        auditService.record("LIBRARY_BOOK_UPDATED", "LIBRARY_BOOK", saved.getId().toString(),
+                "Updated '" + saved.getTitle() + "' (copies: " + saved.getTotalCopies() + ")");
+
+        return new LibraryController.BookSummary(
+                saved.getId(), saved.getIsbn(), saved.getTitle(), saved.getAuthor(),
+                saved.getTotalCopies(), saved.getAvailableCopies());
+    }
+
+    @Transactional
     public void deleteBook(UUID bookId) {
         LibraryBook book = bookRepository.findById(bookId)
                 .orElseThrow(() -> new DomainNotFoundException("Book not found"));

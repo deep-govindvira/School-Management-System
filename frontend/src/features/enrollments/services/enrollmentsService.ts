@@ -1,5 +1,6 @@
 import { httpRequest } from '../../../services/api';
 import type {
+  BulkEnrollPayload,
   CreateEnrollmentPayload,
   EnrollmentOverview,
   EnrollmentSummary,
@@ -11,6 +12,12 @@ export const enrollmentsService = {
 
   create: (payload: CreateEnrollmentPayload) =>
     httpRequest<EnrollmentSummary>('/api/v1/school/enrollments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  bulkEnroll: (payload: BulkEnrollPayload) =>
+    httpRequest<{ enrolledCount: number }>('/api/v1/school/enrollments/bulk', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

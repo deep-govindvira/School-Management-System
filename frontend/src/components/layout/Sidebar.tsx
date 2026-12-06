@@ -6,6 +6,7 @@ interface SidebarProps {
   activeTab: AppTab;
   hasRole: (role: string) => boolean;
   onSelectTab: (tab: AppTab) => void;
+  onEditProfile: () => void;
   onChangePassword: () => void;
   onLogout: () => void;
 }
@@ -15,6 +16,7 @@ function SidebarContent({
   activeTab,
   hasRole,
   onSelectTab,
+  onEditProfile,
   onChangePassword,
   onLogout,
   dismissOnClick,
@@ -60,6 +62,7 @@ function SidebarContent({
     { tab: 'catalog', label: 'Subjects & Fee Heads', icon: 'bi-tags-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'calendar', label: 'Academic Calendar', icon: 'bi-calendar-event-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'notices', label: 'Notice Board', icon: 'bi-megaphone-fill', show: !hasRole('SUPER_ADMIN') },
+    { tab: 'tickets', label: 'Helpdesk Tickets', icon: 'bi-life-preserver', show: !hasRole('SUPER_ADMIN') },
     {
       tab: 'audit',
       label: 'Activity Log',
@@ -116,6 +119,15 @@ function SidebarContent({
             {me.roles.map((r) => r.replace('_', ' ')).join(', ')}
           </div>
         </div>
+        <button
+          type="button"
+          className="nav-link text-light d-flex align-items-center gap-2 w-100 text-start mb-1"
+          onClick={onEditProfile}
+          {...dismissAttrs}
+        >
+          <i className="bi bi-person-lines-fill" />
+          <span>Edit Profile</span>
+        </button>
         <button
           type="button"
           className="nav-link text-light d-flex align-items-center gap-2 w-100 text-start mb-1"

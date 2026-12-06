@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { enrollmentsService } from '../services/enrollmentsService';
 import type {
+  BulkEnrollPayload,
   ClassOption,
   CreateEnrollmentPayload,
   EnrollmentSummary,
@@ -40,6 +41,12 @@ export function useEnrollments() {
     await load();
   };
 
+  const bulkEnroll = async (payload: BulkEnrollPayload) => {
+    const res = await enrollmentsService.bulkEnroll(payload);
+    notify('success', `Bulk enrolled ${res.enrolledCount} student(s) successfully.`);
+    await load();
+  };
+
   const updateEnrollment = async (id: string, payload: UpdateEnrollmentPayload) => {
     const updated = await enrollmentsService.update(id, payload);
     notify('success', `Updated enrollment for ${updated.studentName}`);
@@ -59,6 +66,7 @@ export function useEnrollments() {
     parents,
     loading,
     createEnrollment,
+    bulkEnroll,
     updateEnrollment,
     deleteEnrollment,
   };

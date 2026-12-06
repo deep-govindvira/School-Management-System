@@ -28,10 +28,11 @@ const INR_FMT = new Intl.NumberFormat('en-IN', {
 
 interface DashboardPageProps {
   onNavigate?: (tab: AppTab) => void;
+  onEditProfile?: () => void;
   onChangePassword?: () => void;
 }
 
-export function DashboardPage({ onNavigate, onChangePassword }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, onEditProfile, onChangePassword }: DashboardPageProps) {
   const { me, hasRole } = useAuth();
   const [summary, setSummary] = useState<SchoolDashboardSummary | null>(null);
 
@@ -209,6 +210,14 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
                   <i className="bi bi-megaphone-fill" />
                   <span>Notice Board</span>
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                  onClick={() => onNavigate('tickets')}
+                >
+                  <i className="bi bi-life-preserver" />
+                  <span>Helpdesk</span>
+                </button>
               </>
             )}
             {onNavigate && (hasRole('SUPER_ADMIN') || hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL')) && (
@@ -219,6 +228,16 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
               >
                 <i className="bi bi-clock-history" />
                 <span>Activity Log</span>
+              </button>
+            )}
+            {onEditProfile && (
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+                onClick={onEditProfile}
+              >
+                <i className="bi bi-person-lines-fill" />
+                <span>Edit Profile</span>
               </button>
             )}
             {onChangePassword && (

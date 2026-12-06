@@ -9,4 +9,5 @@ public interface LibraryLoanRepository extends JpaRepository<LibraryLoan, UUID> 
     List<LibraryLoan> findAllByOrderByIssuedAtDesc();
     List<LibraryLoan> findByBorrowerUserIdOrderByIssuedAtDesc(UUID borrowerUserId);
     boolean existsByBookIdAndStatus(UUID bookId, String status);
+    long countByBookIdAndStatus(UUID bookId, String status);
 }

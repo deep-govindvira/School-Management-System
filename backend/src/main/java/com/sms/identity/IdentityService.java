@@ -1,6 +1,8 @@
 package com.sms.identity;
 
+import com.sms.audit.AuditService;
 import com.sms.platform.TenantLookupService;
+import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -42,6 +44,7 @@ public class IdentityService {
     private final TenantLookupService tenantLookupService;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
+    private final AuditService auditService;
 
     @Value("${sms.aws.cognito.client-id}")
     private String clientId;
@@ -51,12 +54,14 @@ public class IdentityService {
             CognitoDirectoryService cognitoDirectoryService,
             TenantLookupService tenantLookupService,
             UserRepository userRepository,
-            RoleRepository roleRepository) {
+            RoleRepository roleRepository,
+            AuditService auditService) {
         this.cognitoClient = cognitoClient;
         this.cognitoDirectoryService = cognitoDirectoryService;
         this.tenantLookupService = tenantLookupService;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
+        this.auditService = auditService;
     }
 
     public IdentityController.LoginResponse login(IdentityController.LoginRequest req) {
@@ -150,8 +155,37 @@ public class IdentityService {
     public IdentityController.MeResponse getMe() {
         TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
         TenantLookupService.TenantSummary tenant = tenantLookupService.getCurrentTenant();
+        User user = actor != null ? userRepository.findById(actor.userId()).orElse(null) : null;
         return new IdentityController.MeResponse(
-                actor.userId(), actor.email(), actor.fullName(), actor.roles(), tenant, ALL_SYSTEM_ROLES
+                actor.userId(),
+                actor.email(),
+                user != null ? user.getFullName() : actor.fullName(),
+                user != null ? user.getPhone() : null,
+                actor.roles(),
+                tenant,
+                ALL_SYSTEM_ROLES
+        );
+    }
+
+    @Transactional
+    public IdentityController.MeResponse updateOwnProfile(String rawFullName, String rawPhone) {
+        TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
+        if (actor == null) {
+            throw new AccessDeniedException("Not authenticated");
+        }
+        User user = userRepository.findById(actor.userId())
+                .orElseThrow(() -> new DomainNotFoundException("Authenticated user not found"));
+        user.setFullName(rawFullName.trim());
+        user.setPhone(rawPhone != null && !rawPhone.isBlank() ? rawPhone.trim() : null);
+        userRepository.save(user);
+
+        auditService.record("PROFILE_UPDATED", "USER", user.getId().toString(),
+                "Updated profile for " + user.getEmail());
+
+        TenantLookupService.TenantSummary tenant = tenantLookupService.getCurrentTenant();
+        return new IdentityController.MeResponse(
+                user.getId(), user.getEmail(), user.getFullName(), user.getPhone(),
+                actor.roles(), tenant, ALL_SYSTEM_ROLES
         );
     }
 

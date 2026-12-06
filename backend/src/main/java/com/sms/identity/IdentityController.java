@@ -37,6 +37,11 @@ public class IdentityController {
         return identityService.getMe();
     }
 
+    @PutMapping("/me")
+    public MeResponse updateProfile(@Valid @RequestBody UpdateProfileRequest req) {
+        return identityService.updateOwnProfile(req.fullName(), req.phone());
+    }
+
     @PutMapping("/me/password")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void changeOwnPassword(@Valid @RequestBody ChangePasswordRequest req) {
@@ -53,8 +58,9 @@ public class IdentityController {
     public record LoginResponse(String idToken, String accessToken, String refreshToken, Integer expiresIn,
                                 TenantLookupService.TenantSummary tenant) {}
     public record RoleSummary(String code, String name, String scope) {}
-    public record MeResponse(UUID userId, String email, String fullName, Set<String> roles,
+    public record MeResponse(UUID userId, String email, String fullName, String phone, Set<String> roles,
                              TenantLookupService.TenantSummary tenant, List<RoleSummary> systemRoles) {}
+    public record UpdateProfileRequest(@NotBlank String fullName, String phone) {}
     public record ChangePasswordRequest(
             @NotBlank String currentPassword,
             @NotBlank @Size(min = 8, message = "New password must be at least 8 characters") String newPassword

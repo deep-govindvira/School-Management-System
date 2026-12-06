@@ -40,6 +40,12 @@ export interface AddBookPayload {
   totalCopies: number;
 }
 
+export interface UpdateBookPayload {
+  title: string;
+  author: string;
+  totalCopies: number;
+}
+
 export interface IssueLoanPayload {
   bookId: string;
   borrowerUserId: string;
