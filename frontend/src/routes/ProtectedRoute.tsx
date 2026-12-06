@@ -62,7 +62,7 @@ export function ProtectedRoute({ requiredAnyRoles, children }: ProtectedRoutePro
       return (
         <div className="alert alert-danger d-flex align-items-center gap-2">
           <i className="bi bi-shield-lock-fill" />
-          <span>Only a Super Admin can view this page.</span>
+          <span>You do not have the required role to view this page.</span>
         </div>
       );
     }

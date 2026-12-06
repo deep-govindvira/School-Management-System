@@ -31,6 +31,12 @@ export function usePlatform() {
     await load();
   };
 
+  const renameSchool = async (tenantId: string, name: string) => {
+    const updated = await platformService.renameSchool(tenantId, name);
+    notify('success', `Renamed school to "${updated.name}"`);
+    await load();
+  };
+
   const deleteSchool = async (tenantId: string, schoolName: string) => {
     await platformService.deleteSchool(tenantId);
     notify('success', `Deleted school "${schoolName}"`);
@@ -76,16 +82,28 @@ export function usePlatform() {
     await load();
   };
 
+  const resetSchoolAdminPassword = async (
+    tenantId: string,
+    userId: string,
+    email: string,
+    password: string
+  ) => {
+    await platformService.resetSchoolAdminPassword(tenantId, userId, password);
+    notify('success', `Updated temporary password for ${email}`);
+  };
+
   return {
     schools,
     selectedSchoolId,
     setSelectedSchoolId,
     loading,
     registerSchool,
+    renameSchool,
     deleteSchool,
     setSchoolStatus,
     addSchoolAdmin,
     removeSchoolAdmin,
     setSchoolAdminStatus,
+    resetSchoolAdminPassword,
   };
 }

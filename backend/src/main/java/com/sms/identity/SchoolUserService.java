@@ -1,0 +1,173 @@
+package com.sms.identity;
+
+import com.sms.shared.error.GlobalExceptionHandler.DomainConflictException;
+import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
+import com.sms.shared.tenant.TenantContext;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionTemplate;
+
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class SchoolUserService {
+
+    private static final Logger log = LoggerFactory.getLogger(SchoolUserService.class);
+
+    private static final Set<String> ALLOWED_SCHOOL_ROLES = Set.of(
+            "SCHOOL_ADMIN", "PRINCIPAL", "TEACHER", "ACCOUNTANT", "LIBRARIAN", "PARENT", "STUDENT"
+    );
+
+    private final UserRepository userRepository;
+    private final RoleRepository roleRepository;
+    private final UserRoleAssignmentRepository userRoleAssignmentRepository;
+    private final CognitoDirectoryService cognitoDirectoryService;
+    private final TransactionTemplate transactionTemplate;
+
+    public SchoolUserService(
+            UserRepository userRepository,
+            RoleRepository roleRepository,
+            UserRoleAssignmentRepository userRoleAssignmentRepository,
+            CognitoDirectoryService cognitoDirectoryService,
+            TransactionTemplate transactionTemplate) {
+        this.userRepository = userRepository;
+        this.roleRepository = roleRepository;
+        this.userRoleAssignmentRepository = userRoleAssignmentRepository;
+        this.cognitoDirectoryService = cognitoDirectoryService;
+        this.transactionTemplate = transactionTemplate;
+    }
+
+    public List<SchoolUserController.SchoolUserSummary> listUsers() {
+        List<User> users = userRepository.findAllByOrderByFullNameAsc();
+        if (users.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, String> roleCodesById = roleRepository.findAll().stream()
+                .collect(Collectors.toMap(Role::getId, Role::getCode));
+        Map<UUID, List<String>> rolesByUser = userRoleAssignmentRepository
+                .findByUserIdIn(users.stream().map(User::getId).toList()).stream()
+                .collect(Collectors.groupingBy(
+                        UserRoleAssignment::getUserId,
+                        Collectors.mapping(a -> roleCodesById.getOrDefault(a.getRoleId(), ""), Collectors.toList())
+                ));
+
+        return users.stream()
+                .map(u -> new SchoolUserController.SchoolUserSummary(
+                        u.getId(),
+                        u.getEmail(),
+                        u.getFullName(),
+                        u.getPhone(),
+                        u.getStatus(),
+                        rolesByUser.getOrDefault(u.getId(), List.of())
+                ))
+                .toList();
+    }
+
+    public SchoolUserController.SchoolUserSummary createUser(SchoolUserController.CreateSchoolUserRequest req) {
+        UUID tenantId = TenantContext.requireTenantId();
+        String roleCode = req.roleCode().trim().toUpperCase();
+        if (!ALLOWED_SCHOOL_ROLES.contains(roleCode)) {
+            throw new IllegalArgumentException("Invalid school role: " + roleCode);
+        }
+
+        String email = req.email().trim().toLowerCase();
+        if (userRepository.existsByEmail(email)) {
+            throw new DomainConflictException("User already exists in this school: " + email);
+        }
+
+        String cognitoSub = cognitoDirectoryService.createUser(tenantId, email, req.password());
+        try {
+            return transactionTemplate.execute(status -> {
+                Role role = roleRepository.findByCode(roleCode)
+                        .orElseThrow(() -> new DomainNotFoundException("Role not found in school: " + roleCode));
+
+                User user = new User();
+                user.setId(UUID.randomUUID());
+                user.setTenantId(tenantId);
+                user.setCognitoSub(cognitoSub);
+                user.setEmail(email);
+                user.setFullName(req.fullName().trim());
+                user.setPhone(req.phone() != null && !req.phone().isBlank() ? req.phone().trim() : null);
+                user.setStatus("ACTIVE");
+                userRepository.save(user);
+
+                UserRoleAssignment assignment = new UserRoleAssignment();
+                assignment.setId(UUID.randomUUID());
+                assignment.setTenantId(tenantId);
+                assignment.setUserId(user.getId());
+                assignment.setRoleId(role.getId());
+                userRoleAssignmentRepository.save(assignment);
+
+                log.info("School Admin created user email={} role={} tenant={}", email, roleCode, tenantId);
+                return new SchoolUserController.SchoolUserSummary(
+                        user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getStatus(), List.of(roleCode)
+                );
+            });
+        } catch (RuntimeException ex) {
+            cognitoDirectoryService.deleteUserQuietly(email);
+            throw ex;
+        }
+    }
+
+    public SchoolUserController.SchoolUserSummary updateStatus(UUID userId, String rawStatus) {
+        String nextStatus = CognitoDirectoryService.normalizeStatus(rawStatus);
+        return transactionTemplate.execute(status -> {
+            User target = userRepository.findById(userId)
+                    .orElseThrow(() -> new DomainNotFoundException("User not found in this school"));
+
+            if ("SUSPENDED".equals(nextStatus) && "ACTIVE".equals(target.getStatus())) {
+                ensureNotLastActiveSchoolAdmin(userId, "suspend");
+            }
+
+            target.setStatus(nextStatus);
+            userRepository.saveAndFlush(target);
+
+            List<String> roles = roleRepository.findRoleCodesByUserId(userId);
+            log.info("Updated user email={} status={} in school={}",
+                    target.getEmail(), nextStatus, TenantContext.requireTenantId());
+            return new SchoolUserController.SchoolUserSummary(
+                    target.getId(), target.getEmail(), target.getFullName(), target.getPhone(), target.getStatus(), roles
+            );
+        });
+    }
+
+    public void removeUser(UUID userId) {
+        String emailToDelete = transactionTemplate.execute(status -> {
+            User target = userRepository.findById(userId)
+                    .orElseThrow(() -> new DomainNotFoundException("User not found in this school"));
+
+            if ("ACTIVE".equals(target.getStatus())) {
+                ensureNotLastActiveSchoolAdmin(userId, "remove");
+            }
+
+            userRepository.delete(target);
+            userRepository.flush();
+            log.info("Removed user email={} from school={}", target.getEmail(), TenantContext.requireTenantId());
+            return target.getEmail();
+        });
+
+        if (emailToDelete != null) {
+            cognitoDirectoryService.deleteUserQuietly(emailToDelete);
+        }
+    }
+
+    private void ensureNotLastActiveSchoolAdmin(UUID targetUserId, String actionVerb) {
+        List<User> admins = userRoleAssignmentRepository.findUsersByRoleCode("SCHOOL_ADMIN");
+        boolean targetIsAdmin = admins.stream().anyMatch(u -> u.getId().equals(targetUserId));
+        if (!targetIsAdmin) {
+            return;
+        }
+        long activeAdminCount = admins.stream()
+                .filter(u -> "ACTIVE".equals(u.getStatus()))
+                .count();
+        if (activeAdminCount <= 1) {
+            throw new DomainConflictException(
+                    "Cannot " + actionVerb + " the last active School Admin. Every school must have at least one active School Admin.");
+        }
+    }
+}

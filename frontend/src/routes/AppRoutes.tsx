@@ -6,11 +6,12 @@ import { Sidebar } from '../components/layout/Sidebar';
 import { useAuth } from '../features/auth';
 import { DashboardPage } from '../features/dashboard';
 import { PlatformPage } from '../features/platform';
+import { SchoolUsersPage } from '../features/schoolUsers';
 import { useWorkspace } from '../store/workspaceStore';
 import type { AppTab } from '../types/common';
 import { ProtectedRoute } from './ProtectedRoute';
 
-const VALID_TABS: AppTab[] = ['dashboard', 'platform'];
+const VALID_TABS: AppTab[] = ['dashboard', 'platform', 'school_users'];
 
 function tabFromHash(): AppTab {
   const hash = window.location.hash.replace(/^#/, '') as AppTab;
@@ -69,6 +70,12 @@ export function AppRoutes() {
                   {activeTab === 'platform' && (
                     <ProtectedRoute requiredAnyRoles={['SUPER_ADMIN']}>
                       <PlatformPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'school_users' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN']}>
+                      <SchoolUsersPage />
                     </ProtectedRoute>
                   )}
                 </div>

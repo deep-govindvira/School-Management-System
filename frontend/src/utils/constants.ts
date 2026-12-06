@@ -11,6 +11,16 @@ export const ROLE_ICONS: Record<string, string> = {
   PARENT: 'bi-people-fill',
 };
 
+export const SCHOOL_ROLE_OPTIONS = [
+  { code: 'PRINCIPAL', name: 'Principal' },
+  { code: 'TEACHER', name: 'Teacher' },
+  { code: 'ACCOUNTANT', name: 'Accountant' },
+  { code: 'LIBRARIAN', name: 'Librarian' },
+  { code: 'PARENT', name: 'Parent' },
+  { code: 'STUDENT', name: 'Student' },
+  { code: 'SCHOOL_ADMIN', name: 'School Admin' },
+] as const;
+
 export const DEMO_USERS = [
   { label: 'Super Admin', slug: 'platform', email: 'superadmin@vidyasetu.in', icon: 'bi-shield-lock' },
   { label: 'School Admin (Nalanda)', slug: 'nalanda', email: 'admin@nalanda.edu.in', icon: 'bi-person-gear' },

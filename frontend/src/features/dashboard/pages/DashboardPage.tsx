@@ -31,16 +31,28 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
               </p>
             </div>
           </div>
-          {onNavigate && hasRole('SUPER_ADMIN') && (
-            <button
-              type="button"
-              className="btn btn-primary d-inline-flex align-items-center gap-2"
-              onClick={() => onNavigate('platform')}
-            >
-              <i className="bi bi-building-gear" />
-              <span>Register School &amp; Manage Admins</span>
-            </button>
-          )}
+          <div className="d-flex flex-wrap gap-2">
+            {onNavigate && hasRole('SUPER_ADMIN') && (
+              <button
+                type="button"
+                className="btn btn-primary d-inline-flex align-items-center gap-2"
+                onClick={() => onNavigate('platform')}
+              >
+                <i className="bi bi-building-gear" />
+                <span>Register School &amp; Manage Admins</span>
+              </button>
+            )}
+            {onNavigate && hasRole('SCHOOL_ADMIN') && (
+              <button
+                type="button"
+                className="btn btn-primary d-inline-flex align-items-center gap-2"
+                onClick={() => onNavigate('school_users')}
+              >
+                <i className="bi bi-people-fill" />
+                <span>Manage School Users &amp; Roles</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
 

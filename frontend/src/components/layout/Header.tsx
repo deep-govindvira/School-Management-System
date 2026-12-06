@@ -11,6 +11,7 @@ interface HeaderProps {
 const TAB_META: Record<AppTab, { title: string; icon: string }> = {
   dashboard: { title: 'Home & Roles', icon: 'bi-house-door-fill' },
   platform: { title: 'Schools & Admins', icon: 'bi-building-gear' },
+  school_users: { title: 'School Users & Roles', icon: 'bi-people-fill' },
 };
 
 export function Header({ activeTab, tenantName, roles }: HeaderProps) {

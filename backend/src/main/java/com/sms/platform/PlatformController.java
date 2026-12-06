@@ -3,6 +3,7 @@ package com.sms.platform;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -40,6 +41,14 @@ public class PlatformController {
     @PreAuthorize("hasRole('SUPER_ADMIN')")
     public SchoolSummary registerSchool(@Valid @RequestBody RegisterSchoolRequest req) {
         return platformService.registerSchool(req);
+    }
+
+    @PutMapping("/platform/schools/{tenantId}")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public SchoolSummary renameSchool(
+            @PathVariable UUID tenantId,
+            @Valid @RequestBody UpdateSchoolNameRequest req) {
+        return platformService.renameSchool(tenantId, req.name());
     }
 
     @DeleteMapping("/platform/schools/{tenantId}")
@@ -83,6 +92,16 @@ public class PlatformController {
         return platformService.updateSchoolAdminStatus(tenantId, userId, req.status());
     }
 
+    @PutMapping("/platform/schools/{tenantId}/admins/{userId}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public void resetSchoolAdminPassword(
+            @PathVariable UUID tenantId,
+            @PathVariable UUID userId,
+            @Valid @RequestBody ResetPasswordRequest req) {
+        platformService.resetSchoolAdminPassword(tenantId, userId, req.password());
+    }
+
     public record RegisterSchoolRequest(
             @NotBlank String slug,
             @NotBlank String name,
@@ -98,6 +117,12 @@ public class PlatformController {
     ) {}
 
     public record UpdateStatusRequest(@NotBlank String status) {}
+
+    public record UpdateSchoolNameRequest(@NotBlank String name) {}
+
+    public record ResetPasswordRequest(
+            @NotBlank @Size(min = 8, message = "Password must be at least 8 characters") String password
+    ) {}
 
     public record SchoolAdminSummary(UUID userId, String email, String fullName, String status) {}
 

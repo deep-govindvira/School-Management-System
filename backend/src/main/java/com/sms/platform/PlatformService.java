@@ -1,5 +1,6 @@
 package com.sms.platform;
 
+import com.sms.identity.CognitoDirectoryService;
 import com.sms.identity.Role;
 import com.sms.identity.RoleRepository;
 import com.sms.identity.User;
@@ -11,16 +12,8 @@ import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
-import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminCreateUserRequest;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminDeleteUserRequest;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminSetUserPasswordRequest;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeType;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.MessageActionType;
-import software.amazon.awssdk.services.cognitoidentityprovider.model.UsernameExistsException;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -40,11 +33,8 @@ public class PlatformService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
-    private final CognitoIdentityProviderClient cognitoClient;
+    private final CognitoDirectoryService cognitoDirectoryService;
     private final TransactionTemplate transactionTemplate;
-
-    @Value("${sms.aws.cognito.user-pool-id}")
-    private String userPoolId;
 
     public PlatformService(
             TenantLookupService tenantLookupService,
@@ -52,14 +42,14 @@ public class PlatformService {
             UserRepository userRepository,
             RoleRepository roleRepository,
             UserRoleAssignmentRepository userRoleAssignmentRepository,
-            CognitoIdentityProviderClient cognitoClient,
+            CognitoDirectoryService cognitoDirectoryService,
             TransactionTemplate transactionTemplate) {
         this.tenantLookupService = tenantLookupService;
         this.tenantRepository = tenantRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.userRoleAssignmentRepository = userRoleAssignmentRepository;
-        this.cognitoClient = cognitoClient;
+        this.cognitoDirectoryService = cognitoDirectoryService;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -90,7 +80,7 @@ public class PlatformService {
 
         UUID tenantId = UUID.randomUUID();
         String adminEmail = req.adminEmail().trim().toLowerCase();
-        String cognitoSub = createOrUpdateCognitoUser(tenantId, adminEmail, req.adminPassword());
+        String cognitoSub = cognitoDirectoryService.createUser(tenantId, adminEmail, req.adminPassword());
 
         try {
             return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
@@ -145,10 +135,10 @@ public class PlatformService {
                     })
             );
         } catch (RuntimeException ex) {
-            deleteCognitoUserQuietly(adminEmail);
+            cognitoDirectoryService.deleteUserQuietly(adminEmail);
             throw ex;
         } catch (Throwable t) {
-            deleteCognitoUserQuietly(adminEmail);
+            cognitoDirectoryService.deleteUserQuietly(adminEmail);
             throw new IllegalStateException("Failed to register school with initial admin", t);
         }
     }
@@ -182,12 +172,12 @@ public class PlatformService {
 
         tenantLookupService.evictTenantSlugCache(tenant.getSlug());
         if (emailsToDelete != null) {
-            emailsToDelete.forEach(this::deleteCognitoUserQuietly);
+            emailsToDelete.forEach(cognitoDirectoryService::deleteUserQuietly);
         }
     }
 
     public PlatformController.SchoolSummary updateSchoolStatus(UUID tenantId, String rawStatus) {
-        String nextStatus = normalizeStatus(rawStatus);
+        String nextStatus = CognitoDirectoryService.normalizeStatus(rawStatus);
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
         if ("platform".equals(tenant.getSlug())) {
@@ -199,6 +189,24 @@ public class PlatformService {
         tenantRepository.saveAndFlush(tenant);
         tenantLookupService.evictTenantSlugCache(tenant.getSlug());
         log.info("Updated school slug={} status={}", tenant.getSlug(), nextStatus);
+        return toSchoolSummary(tenant);
+    }
+
+    public PlatformController.SchoolSummary renameSchool(UUID tenantId, String rawName) {
+        String trimmedName = rawName.trim();
+        if (trimmedName.isEmpty()) {
+            throw new IllegalArgumentException("School name cannot be blank");
+        }
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
+        if ("platform".equals(tenant.getSlug())) {
+            throw new IllegalArgumentException("Cannot rename platform control plane");
+        }
+
+        tenant.setName(trimmedName);
+        tenant.setUpdatedAt(OffsetDateTime.now());
+        tenantRepository.saveAndFlush(tenant);
+        log.info("Renamed school slug={} name={}", tenant.getSlug(), trimmedName);
         return toSchoolSummary(tenant);
     }
 
@@ -221,7 +229,7 @@ public class PlatformService {
             throw new DomainConflictException("User already exists in this school: " + email);
         }
 
-        String cognitoSub = createOrUpdateCognitoUser(tenantId, email, req.password());
+        String cognitoSub = cognitoDirectoryService.createUser(tenantId, email, req.password());
 
         try {
             return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
@@ -252,10 +260,10 @@ public class PlatformService {
                     })
             );
         } catch (RuntimeException ex) {
-            deleteCognitoUserQuietly(email);
+            cognitoDirectoryService.deleteUserQuietly(email);
             throw ex;
         } catch (Throwable t) {
-            deleteCognitoUserQuietly(email);
+            cognitoDirectoryService.deleteUserQuietly(email);
             throw new IllegalStateException("Failed to add school admin", t);
         }
     }
@@ -313,12 +321,12 @@ public class PlatformService {
         }
 
         if (cognitoEmailToDelete != null) {
-            deleteCognitoUserQuietly(cognitoEmailToDelete);
+            cognitoDirectoryService.deleteUserQuietly(cognitoEmailToDelete);
         }
     }
 
     public PlatformController.SchoolAdminSummary updateSchoolAdminStatus(UUID tenantId, UUID userId, String rawStatus) {
-        String nextStatus = normalizeStatus(rawStatus);
+        String nextStatus = CognitoDirectoryService.normalizeStatus(rawStatus);
 
         Tenant tenant = tenantRepository.findById(tenantId)
                 .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
@@ -361,6 +369,32 @@ public class PlatformService {
         }
     }
 
+    public void resetSchoolAdminPassword(UUID tenantId, UUID userId, String newPassword) {
+        Tenant tenant = tenantRepository.findById(tenantId)
+                .orElseThrow(() -> new DomainNotFoundException("School not found: " + tenantId));
+        if ("platform".equals(tenant.getSlug())) {
+            throw new IllegalArgumentException("Cannot reset users in platform control plane");
+        }
+
+        String targetEmail;
+        try {
+            targetEmail = ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+                    userRoleAssignmentRepository.findUsersByRoleCode("SCHOOL_ADMIN").stream()
+                            .filter(u -> u.getId().equals(userId))
+                            .map(User::getEmail)
+                            .findFirst()
+                            .orElseThrow(() -> new DomainNotFoundException("School Admin not found in this school"))
+            );
+        } catch (RuntimeException ex) {
+            throw ex;
+        } catch (Throwable t) {
+            throw new IllegalStateException("Failed to look up school admin", t);
+        }
+
+        cognitoDirectoryService.setPermanentPassword(targetEmail, newPassword);
+        log.info("Reset temporary password for SCHOOL_ADMIN email={} in school={}", targetEmail, tenant.getSlug());
+    }
+
     private PlatformController.SchoolSummary toSchoolSummary(Tenant tenant) {
         try {
             List<PlatformController.SchoolAdminSummary> admins = ScopedValue.where(TenantContext.TENANT_ID, tenant.getId())
@@ -374,56 +408,6 @@ public class PlatformService {
         } catch (Throwable t) {
             throw new IllegalStateException("Failed to load school admins for " + tenant.getSlug(), t);
         }
-    }
-
-    private String createOrUpdateCognitoUser(UUID tenantId, String email, String password) {
-        try {
-            var created = cognitoClient.adminCreateUser(AdminCreateUserRequest.builder()
-                    .userPoolId(userPoolId)
-                    .username(email)
-                    .userAttributes(
-                            AttributeType.builder().name("email").value(email).build(),
-                            AttributeType.builder().name("email_verified").value("true").build(),
-                            AttributeType.builder().name("custom:tenant_id").value(tenantId.toString()).build()
-                    )
-                    .messageAction(MessageActionType.SUPPRESS)
-                    .build());
-            cognitoClient.adminSetUserPassword(AdminSetUserPasswordRequest.builder()
-                    .userPoolId(userPoolId)
-                    .username(email)
-                    .password(password)
-                    .permanent(true)
-                    .build());
-            if (created.user() != null) {
-                return created.user().attributes().stream()
-                        .filter(a -> "sub".equals(a.name()))
-                        .map(AttributeType::value)
-                        .findFirst()
-                        .orElse(email);
-            }
-            return email;
-        } catch (UsernameExistsException e) {
-            throw new DomainConflictException("Email is already registered in authentication directory: " + email);
-        }
-    }
-
-    private void deleteCognitoUserQuietly(String username) {
-        try {
-            cognitoClient.adminDeleteUser(AdminDeleteUserRequest.builder()
-                    .userPoolId(userPoolId)
-                    .username(username)
-                    .build());
-        } catch (Exception ignored) {
-            // best effort cleanup on DB rollback
-        }
-    }
-
-    private static String normalizeStatus(String rawStatus) {
-        String normalized = rawStatus.trim().toUpperCase();
-        if (!"ACTIVE".equals(normalized) && !"SUSPENDED".equals(normalized)) {
-            throw new IllegalArgumentException("Status must be ACTIVE or SUSPENDED");
-        }
-        return normalized;
     }
 
     private static String formatRoleName(String code) {

@@ -23,14 +23,34 @@ export function PlatformPage() {
     setSelectedSchoolId,
     loading,
     registerSchool,
+    renameSchool,
     deleteSchool,
     setSchoolStatus,
     addSchoolAdmin,
     removeSchoolAdmin,
     setSchoolAdminStatus,
+    resetSchoolAdminPassword,
   } = usePlatform();
 
   const [tab, setTab] = useState<PlatformTab>('schools');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'ACTIVE' | 'SUSPENDED'>('ALL');
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const filteredSchools = schools.filter((school) => {
+    const matchesStatus = statusFilter === 'ALL' || school.status === statusFilter;
+    if (!matchesStatus) return false;
+    if (!normalizedQuery) return true;
+    return (
+      school.name.toLowerCase().includes(normalizedQuery) ||
+      school.slug.toLowerCase().includes(normalizedQuery) ||
+      school.schoolAdmins.some(
+        (admin) =>
+          admin.fullName.toLowerCase().includes(normalizedQuery) ||
+          admin.email.toLowerCase().includes(normalizedQuery)
+      )
+    );
+  });
 
   // Register New School (+ mandatory first School Admin)
   const [slug, setSlug] = useState('');
@@ -47,6 +67,50 @@ export function PlatformPage() {
   // Confirmation modal state before deleting a school or suspending/removing a School Admin
   const [pendingAction, setPendingAction] = useState<PendingAction | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
+
+  // Edit school name modal state
+  const [editingSchool, setEditingSchool] = useState<{ id: string; slug: string; name: string } | null>(null);
+  const [savingSchoolName, setSavingSchoolName] = useState(false);
+
+  async function handleSaveSchoolName(e: FormEvent) {
+    e.preventDefault();
+    if (!editingSchool) return;
+    setSavingSchoolName(true);
+    try {
+      await renameSchool(editingSchool.id, editingSchool.name);
+      setEditingSchool(null);
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setSavingSchoolName(false);
+    }
+  }
+
+  // Reset School Admin password modal state
+  const [resetTarget, setResetTarget] = useState<{
+    schoolId: string;
+    schoolName: string;
+    userId: string;
+    fullName: string;
+    email: string;
+  } | null>(null);
+  const [resetPass, setResetPass] = useState('');
+  const [resettingPass, setResettingPass] = useState(false);
+
+  async function handleResetPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResettingPass(true);
+    try {
+      await resetSchoolAdminPassword(resetTarget.schoolId, resetTarget.userId, resetTarget.email, resetPass);
+      setResetTarget(null);
+      setResetPass('');
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setResettingPass(false);
+    }
+  }
 
   async function handleConfirmAction() {
     if (!pendingAction) return;
@@ -148,7 +212,8 @@ export function PlatformPage() {
           title={
             <>
               <i className="bi bi-buildings me-2 text-primary" />
-              Registered Schools ({schools.length})
+              Registered Schools ({filteredSchools.length}
+              {filteredSchools.length !== schools.length ? ` of ${schools.length}` : ''})
             </>
           }
         >
@@ -157,19 +222,83 @@ export function PlatformPage() {
               <i className="bi bi-info-circle me-1" /> No schools registered yet.
             </p>
           ) : (
-            <div className="table-responsive">
-              <table className="table table-hover align-middle mb-0">
-                <thead className="table-light">
-                  <tr>
-                    <th><i className="bi bi-building me-1" />School</th>
-                    <th><i className="bi bi-qr-code me-1" />Short Code</th>
-                    <th><i className="bi bi-activity me-1" />Status</th>
-                    <th><i className="bi bi-person-gear me-1" />School Admins</th>
-                    <th><i className="bi bi-sliders me-1" />Action</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {schools.map((school) => {
+            <>
+              <div className="row g-2 mb-3 align-items-center">
+                <div className="col-12 col-md-8">
+                  <div className="input-group">
+                    <span className="input-group-text">
+                      <i className="bi bi-search" />
+                    </span>
+                    <input
+                      type="search"
+                      className="form-control"
+                      placeholder="Search by school name, short code, admin name, or email..."
+                      value={searchQuery}
+                      onChange={(e) => setSearchQuery(e.target.value)}
+                    />
+                    {searchQuery && (
+                      <button
+                        type="button"
+                        className="btn btn-outline-secondary"
+                        aria-label="Clear search"
+                        onClick={() => setSearchQuery('')}
+                      >
+                        <i className="bi bi-x-lg" />
+                      </button>
+                    )}
+                  </div>
+                </div>
+                <div className="col-12 col-md-4">
+                  <div className="input-group">
+                    <span className="input-group-text">
+                      <i className="bi bi-funnel" />
+                    </span>
+                    <select
+                      className="form-select"
+                      aria-label="Filter by school status"
+                      value={statusFilter}
+                      onChange={(e) => setStatusFilter(e.target.value as 'ALL' | 'ACTIVE' | 'SUSPENDED')}
+                    >
+                      <option value="ALL">All Statuses</option>
+                      <option value="ACTIVE">Active Only</option>
+                      <option value="SUSPENDED">Suspended Only</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {filteredSchools.length === 0 ? (
+                <div className="d-flex flex-wrap align-items-center justify-content-between gap-2 text-body-secondary py-2">
+                  <span>
+                    <i className="bi bi-search me-1" />
+                    No schools or admins match your search.
+                  </span>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                    onClick={() => {
+                      setSearchQuery('');
+                      setStatusFilter('ALL');
+                    }}
+                  >
+                    <i className="bi bi-arrow-counterclockwise" />
+                    <span>Reset Filters</span>
+                  </button>
+                </div>
+              ) : (
+                <div className="table-responsive">
+                  <table className="table table-hover align-middle mb-0">
+                    <thead className="table-light">
+                      <tr>
+                        <th><i className="bi bi-building me-1" />School</th>
+                        <th><i className="bi bi-qr-code me-1" />Short Code</th>
+                        <th><i className="bi bi-activity me-1" />Status</th>
+                        <th><i className="bi bi-person-gear me-1" />School Admins</th>
+                        <th><i className="bi bi-sliders me-1" />Action</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredSchools.map((school) => {
                     const isSchoolActive = school.status === 'ACTIVE';
                     return (
                     <tr key={school.id}>
@@ -245,6 +374,24 @@ export function PlatformPage() {
                                     )}
                                     <button
                                       type="button"
+                                      className="btn btn-sm btn-outline-secondary py-0 px-2 d-inline-flex align-items-center gap-1"
+                                      title={`Reset password for ${admin.fullName}`}
+                                      onClick={() => {
+                                        setResetTarget({
+                                          schoolId: school.id,
+                                          schoolName: school.name,
+                                          userId: admin.userId,
+                                          fullName: admin.fullName,
+                                          email: admin.email,
+                                        });
+                                        setResetPass('');
+                                      }}
+                                    >
+                                      <i className="bi bi-key" />
+                                      <span>Reset Password</span>
+                                    </button>
+                                    <button
+                                      type="button"
                                       className="btn btn-sm btn-outline-danger py-0 px-2 d-inline-flex align-items-center gap-1"
                                       disabled={isLastActiveAdmin}
                                       title={
@@ -286,6 +433,14 @@ export function PlatformPage() {
                             <i className="bi bi-person-plus-fill" />
                             <span>Add Admin</span>
                           </Button>
+                          <button
+                            type="button"
+                            className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                            onClick={() => setEditingSchool({ id: school.id, slug: school.slug, name: school.name })}
+                          >
+                            <i className="bi bi-pencil-square" />
+                            <span>Edit</span>
+                          </button>
                           {isSchoolActive ? (
                             <button
                               type="button"
@@ -337,6 +492,8 @@ export function PlatformPage() {
                 </tbody>
               </table>
             </div>
+              )}
+            </>
           )}
         </Card>
       )}
@@ -609,6 +766,135 @@ export function PlatformPage() {
                   </span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editingSchool && (
+        <div
+          className="modal d-block bg-dark bg-opacity-50"
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="editSchoolModalTitle"
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow">
+              <form onSubmit={handleSaveSchoolName}>
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="editSchoolModalTitle">
+                    <i className="bi bi-pencil-square text-primary" />
+                    <span>Edit School Name</span>
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    disabled={savingSchoolName}
+                    onClick={() => setEditingSchool(null)}
+                  />
+                </div>
+                <div className="modal-body">
+                  <p className="text-body-secondary small mb-3">
+                    <i className="bi bi-qr-code me-1" />
+                    Short Code: <code>{editingSchool.slug}</code>
+                  </p>
+                  <label className="form-label small fw-semibold">
+                    <i className="bi bi-building me-1" /> School Full Name
+                  </label>
+                  <Input
+                    value={editingSchool.name}
+                    onChange={(e) => setEditingSchool({ ...editingSchool, name: e.target.value })}
+                    required
+                  />
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-1"
+                    disabled={savingSchoolName}
+                    onClick={() => setEditingSchool(null)}
+                  >
+                    <i className="bi bi-x-lg" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary d-inline-flex align-items-center gap-1"
+                    disabled={savingSchoolName}
+                  >
+                    <i className="bi bi-check-lg" />
+                    <span>{savingSchoolName ? 'Saving...' : 'Save Name'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resetTarget && (
+        <div
+          className="modal d-block bg-dark bg-opacity-50"
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resetAdminPassModalTitle"
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow">
+              <form onSubmit={handleResetPassword}>
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="resetAdminPassModalTitle">
+                    <i className="bi bi-key-fill text-primary" />
+                    <span>Reset School Admin Password</span>
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    disabled={resettingPass}
+                    onClick={() => setResetTarget(null)}
+                  />
+                </div>
+                <div className="modal-body">
+                  <p className="mb-3">
+                    Set a new temporary password for <strong>{resetTarget.fullName}</strong> (
+                    <code>{resetTarget.email}</code>) at <strong>{resetTarget.schoolName}</strong>.
+                  </p>
+                  <label className="form-label small fw-semibold">
+                    <i className="bi bi-lock me-1" /> New Temporary Password
+                  </label>
+                  <Input
+                    type="password"
+                    placeholder="Minimum 8 characters"
+                    minLength={8}
+                    value={resetPass}
+                    onChange={(e) => setResetPass(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-1"
+                    disabled={resettingPass}
+                    onClick={() => setResetTarget(null)}
+                  >
+                    <i className="bi bi-x-lg" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary d-inline-flex align-items-center gap-1"
+                    disabled={resettingPass}
+                  >
+                    <i className="bi bi-check-lg" />
+                    <span>{resettingPass ? 'Updating...' : 'Update Password'}</span>
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>

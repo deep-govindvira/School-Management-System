@@ -22,6 +22,7 @@ function SidebarContent({
   const navItems: { tab: AppTab; label: string; icon: string; show: boolean }[] = [
     { tab: 'dashboard', label: 'Home & Roles', icon: 'bi-house', show: true },
     { tab: 'platform', label: 'Schools & Admins', icon: 'bi-building-gear', show: hasRole('SUPER_ADMIN') },
+    { tab: 'school_users', label: 'School Users', icon: 'bi-people-fill', show: hasRole('SCHOOL_ADMIN') },
   ];
 
   return (
