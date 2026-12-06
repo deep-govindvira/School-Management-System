@@ -35,6 +35,12 @@ public class FeeController {
         return feeService.createBill(req);
     }
 
+    @PostMapping("/bulk-class")
+    @PreAuthorize("hasAnyRole('ACCOUNTANT', 'PRINCIPAL', 'SCHOOL_ADMIN')")
+    public BulkClassIssueResult issueToClass(@Valid @RequestBody BulkClassFeeRequest req) {
+        return feeService.issueToClass(req);
+    }
+
     @PutMapping("/{billId}/pay")
     @PreAuthorize("hasAnyRole('ACCOUNTANT', 'PRINCIPAL', 'SCHOOL_ADMIN', 'PARENT', 'STUDENT')")
     public FeeBillSummary payBill(
@@ -57,9 +63,19 @@ public class FeeController {
             @NotNull LocalDate dueDate
     ) {}
 
+    public record BulkClassFeeRequest(
+            @NotNull UUID classId,
+            @NotBlank String title,
+            @Min(1) long amountInr,
+            @NotNull LocalDate dueDate
+    ) {}
+
+    public record BulkClassIssueResult(int issuedCount) {}
+
     public record PayFeeBillRequest(String paymentRef) {}
 
     public record EnrollmentOption(UUID id, String label) {}
+    public record ClassOption(UUID id, String label) {}
 
     public record FeeBillSummary(
             UUID id,
@@ -80,6 +96,7 @@ public class FeeController {
             long collectedMinor,
             long pendingMinor,
             List<FeeBillSummary> bills,
-            List<EnrollmentOption> enrollments
+            List<EnrollmentOption> enrollments,
+            List<ClassOption> classes
     ) {}
 }

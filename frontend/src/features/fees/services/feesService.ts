@@ -1,11 +1,17 @@
 import { httpRequest } from '../../../services/api';
-import type { CreateFeeBillPayload, FeeBillSummary, FeeLedgerOverview } from '../types';
+import type { BulkClassFeePayload, CreateFeeBillPayload, FeeBillSummary, FeeLedgerOverview } from '../types';
 
 export const feesService = {
   list: () => httpRequest<FeeLedgerOverview>('/api/v1/school/fees'),
 
   createBill: (payload: CreateFeeBillPayload) =>
     httpRequest<FeeBillSummary>('/api/v1/school/fees', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  issueToClass: (payload: BulkClassFeePayload) =>
+    httpRequest<{ issuedCount: number }>('/api/v1/school/fees/bulk-class', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

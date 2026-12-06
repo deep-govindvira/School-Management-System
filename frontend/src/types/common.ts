@@ -16,8 +16,10 @@ export type AppTab =
   | 'leaves'
   | 'exams'
   | 'assignments'
+  | 'remarks'
   | 'fees'
   | 'library'
+  | 'catalog'
   | 'calendar'
   | 'notices'
   | 'audit';

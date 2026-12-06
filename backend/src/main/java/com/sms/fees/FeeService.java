@@ -86,7 +86,14 @@ public class FeeService {
                 })
                 .toList() : List.of();
 
-        return new FeeController.FeeLedgerOverview(totalMinor, collectedMinor, pendingMinor, billDtos, enrollmentOptions);
+        List<FeeController.ClassOption> classOptions = isStaffFinance ? classesById.values().stream()
+                .sorted((a, b) -> (b.getAcademicYear() + a.getGradeName() + a.getSectionName())
+                        .compareToIgnoreCase(a.getAcademicYear() + b.getGradeName() + b.getSectionName()))
+                .map(c -> new FeeController.ClassOption(
+                        c.getId(), c.getGradeName() + " - " + c.getSectionName() + " (" + c.getAcademicYear() + ")"))
+                .toList() : List.of();
+
+        return new FeeController.FeeLedgerOverview(totalMinor, collectedMinor, pendingMinor, billDtos, enrollmentOptions, classOptions);
     }
 
     @Transactional
@@ -117,6 +124,41 @@ public class FeeService {
                 Map.of(en.getId(), en),
                 classRepository.findById(en.getClassId()).map(c -> Map.of(c.getId(), c)).orElse(Map.of()),
                 userRepository.findById(en.getStudentUserId()).map(u -> Map.of(u.getId(), u)).orElse(Map.of()));
+    }
+
+    @Transactional
+    public FeeController.BulkClassIssueResult issueToClass(FeeController.BulkClassFeeRequest req) {
+        UUID tenantId = TenantContext.requireTenantId();
+        TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
+        SchoolClass sc = classRepository.findById(req.classId())
+                .orElseThrow(() -> new DomainNotFoundException("Class not found"));
+        List<StudentEnrollment> roster = enrollmentRepository.findByClassIdOrderByRollNumberAsc(sc.getId());
+        if (roster.isEmpty()) {
+            throw new DomainConflictException("No enrolled students found in " + sc.getGradeName() + " - " + sc.getSectionName());
+        }
+
+        long amountMinor = req.amountInr() * 100L;
+        String title = req.title().trim();
+        int issuedCount = 0;
+        for (StudentEnrollment en : roster) {
+            FeeBill bill = new FeeBill();
+            bill.setId(UUID.randomUUID());
+            bill.setTenantId(tenantId);
+            bill.setEnrollmentId(en.getId());
+            bill.setBillNo("FEE-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase());
+            bill.setTitle(title);
+            bill.setAmountMinor(amountMinor);
+            bill.setDueDate(req.dueDate());
+            bill.setStatus("PENDING");
+            bill.setCreatedByUserId(actor != null ? actor.userId() : null);
+            feeBillRepository.save(bill);
+            issuedCount++;
+        }
+
+        auditService.record("FEE_BULK_CLASS_ISSUED", "FEE_BILL", sc.getId().toString(),
+                "Issued '" + title + "' (INR " + req.amountInr() + ") to " + issuedCount
+                        + " student(s) in " + sc.getGradeName() + "-" + sc.getSectionName());
+        return new FeeController.BulkClassIssueResult(issuedCount);
     }
 
     @Transactional

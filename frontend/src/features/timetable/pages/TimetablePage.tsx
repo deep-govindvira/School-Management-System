@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
@@ -6,6 +6,8 @@ import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { useAuth } from '../../auth';
+import { catalogService } from '../../catalog/services/catalogService';
+import type { SubjectSummary } from '../../catalog/types';
 import { useTimetable } from '../hooks/useTimetable';
 import type { DayOfWeek, TimetableSlotSummary } from '../types';
 
@@ -40,6 +42,15 @@ export function TimetablePage() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [onlyMyPeriods, setOnlyMyPeriods] = useState(false);
   const [fullScheduleMode, setFullScheduleMode] = useState(false);
+  const [subjects, setSubjects] = useState<SubjectSummary[]>([]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    catalogService
+      .getOverview()
+      .then((c) => setSubjects(c.subjects))
+      .catch(() => {});
+  }, [canManage]);
 
   // Create form state
   const [dayOfWeek, setDayOfWeek] = useState<DayOfWeek>('MONDAY');
@@ -162,11 +173,17 @@ export function TimetablePage() {
               <div className="col-md-5">
                 <Input
                   label="Subject Name"
+                  list="catalog-timetable-subjects"
                   value={subjectName}
                   onChange={(e) => setSubjectName(e.target.value)}
-                  placeholder="e.g. Mathematics"
+                  placeholder="e.g. Mathematics (Standard)"
                   required
                 />
+                <datalist id="catalog-timetable-subjects">
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.name} />
+                  ))}
+                </datalist>
               </div>
               <div className="col-md-4">
                 <label className="form-label fw-semibold small mb-1">Subject Teacher (Optional)</label>

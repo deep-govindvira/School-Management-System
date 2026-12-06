@@ -1,12 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
-import { downloadCsv, printReportCard } from '../../../utils/exportUtils';
+import { downloadCsv, parseCsvText, printReportCard } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
+import { catalogService } from '../../catalog/services/catalogService';
+import type { SubjectSummary } from '../../catalog/types';
 import { useExams } from '../hooks/useExams';
 import type { MarkItemSummary, StudentMarkRow } from '../types';
 
@@ -19,8 +21,9 @@ function gradeTone(grade: string): 'green' | 'blue' | 'amber' | 'red' {
 
 export function ExamsPage() {
   const { me, hasRole } = useAuth();
-  const { notifyError } = useWorkspace();
+  const { notify, notifyError } = useWorkspace();
   const canEdit = hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL') || hasRole('TEACHER');
+  const [subjects, setSubjects] = useState<SubjectSummary[]>([]);
 
   const { reportCards, sheet, loading, loadReportCards, loadSheet, saveMarksSheet, deleteMark } =
     useExams(canEdit);
@@ -42,6 +45,14 @@ export function ExamsPage() {
   // Delete confirmation modal
   const [pendingDelete, setPendingDelete] = useState<MarkItemSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  useEffect(() => {
+    if (!canEdit) return;
+    catalogService
+      .getOverview()
+      .then((c) => setSubjects(c.subjects))
+      .catch(() => {});
+  }, [canEdit]);
 
   useEffect(() => {
     if (!sheet) return;
@@ -95,6 +106,43 @@ export function ExamsPage() {
       notifyError(err);
     } finally {
       setSavingSheet(false);
+    }
+  }
+
+  async function handleMarksCsvUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseCsvText(text);
+      if (rows.length < 2) {
+        throw new Error('CSV file must include a header row and at least one student row');
+      }
+      const byRoll = new Map<string, { marks: number | null; remarks: string }>();
+      for (const cols of rows.slice(1)) {
+        const roll = (cols[0] ?? '').replace(/^'/, '').trim().toUpperCase();
+        const rawMark = (cols[2] ?? '').trim();
+        const parsed = rawMark === '' ? null : Number(rawMark);
+        if (parsed !== null && (Number.isNaN(parsed) || parsed < 0 || parsed > sheetMaxMarks)) {
+          throw new Error(`Invalid marks '${rawMark}' for roll ${roll} (must be 0..${sheetMaxMarks})`);
+        }
+        if (roll) {
+          byRoll.set(roll, { marks: parsed, remarks: (cols[3] ?? '').trim() });
+        }
+      }
+      let matched = 0;
+      setDraftRows((prev) =>
+        prev.map((row) => {
+          const hit = byRoll.get(row.rollNumber.trim().toUpperCase());
+          if (!hit) return row;
+          matched++;
+          return { ...row, marksObtained: hit.marks, remarks: hit.remarks || null };
+        }),
+      );
+      notify('success', `Imported marks CSV for ${matched} student(s). Click Save Marks to persist.`);
+    } catch (err) {
+      notifyError(err);
     }
   }
 
@@ -355,10 +403,16 @@ export function ExamsPage() {
               <div className="col-md-3">
                 <Input
                   label="Subject"
+                  list="catalog-exam-subjects"
                   value={sheetSubject}
                   onChange={(e) => setSheetSubject(e.target.value)}
                   required
                 />
+                <datalist id="catalog-exam-subjects">
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.name} />
+                  ))}
+                </datalist>
               </div>
               <div className="col-md-1">
                 <Input
@@ -428,10 +482,36 @@ export function ExamsPage() {
                     </tbody>
                   </table>
                 </div>
-                <Button variant="primary" onClick={handleSaveSheet} disabled={savingSheet}>
-                  <i className="bi bi-save me-1" />
-                  {savingSheet ? 'Saving Marks...' : 'Save Marks'}
-                </Button>
+                <div className="d-flex flex-wrap gap-2">
+                  <Button variant="primary" onClick={handleSaveSheet} disabled={savingSheet}>
+                    <i className="bi bi-save me-1" />
+                    {savingSheet ? 'Saving Marks...' : 'Save Marks'}
+                  </Button>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() =>
+                      downloadCsv(
+                        `marks-template-${sheetSubject.toLowerCase().replace(/\s+/g, '-')}.csv`,
+                        ['Roll #', 'Student', `Marks (0-${sheetMaxMarks})`, 'Remarks'],
+                        draftRows.map((row) => [
+                          row.rollNumber,
+                          row.studentName,
+                          row.marksObtained ?? '',
+                          row.remarks ?? '',
+                        ]),
+                      )
+                    }
+                  >
+                    <i className="bi bi-file-earmark-spreadsheet me-1" />
+                    Template CSV
+                  </button>
+                  <label className="btn btn-sm btn-outline-primary mb-0">
+                    <i className="bi bi-upload me-1" />
+                    Import Marks CSV
+                    <input type="file" accept=".csv,text/csv" className="d-none" onChange={handleMarksCsvUpload} />
+                  </label>
+                </div>
               </>
             )}
           </>

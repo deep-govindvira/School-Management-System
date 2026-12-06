@@ -44,6 +44,7 @@ function SidebarContent({
     { tab: 'leaves', label: 'Leave Requests', icon: 'bi-envelope-paper-fill', show: isAcademicMember },
     { tab: 'exams', label: 'Marks & Report Cards', icon: 'bi-award-fill', show: isAcademicMember },
     { tab: 'assignments', label: 'Homework Board', icon: 'bi-journal-text', show: isAcademicMember },
+    { tab: 'remarks', label: 'Student Remarks & PTM', icon: 'bi-chat-square-text-fill', show: isAcademicMember },
     {
       tab: 'fees',
       label: 'Fee Ledger',
@@ -56,6 +57,7 @@ function SidebarContent({
         hasRole('STUDENT'),
     },
     { tab: 'library', label: 'School Library', icon: 'bi-book-fill', show: !hasRole('SUPER_ADMIN') },
+    { tab: 'catalog', label: 'Subjects & Fee Heads', icon: 'bi-tags-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'calendar', label: 'Academic Calendar', icon: 'bi-calendar-event-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'notices', label: 'Notice Board', icon: 'bi-megaphone-fill', show: !hasRole('SUPER_ADMIN') },
     {

@@ -1,10 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
-import { downloadCsv } from '../../../utils/exportUtils';
+import { downloadCsv, parseCsvText } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useAttendance } from '../hooks/useAttendance';
 import type { AttendanceStatus, StudentAttendanceRow } from '../types';
@@ -22,7 +22,7 @@ function badgeToneFor(status: AttendanceStatus) {
 
 export function AttendancePage() {
   const { hasRole } = useAuth();
-  const { notifyError } = useWorkspace();
+  const { notify, notifyError } = useWorkspace();
   const canMark = hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL') || hasRole('TEACHER');
 
   const {
@@ -57,6 +57,43 @@ export function AttendancePage() {
 
   function markAllPresent() {
     setDraftRows((prev) => prev.map((row) => ({ ...row, status: 'PRESENT' })));
+  }
+
+  async function handleCsvUpload(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseCsvText(text);
+      if (rows.length < 2) {
+        throw new Error('CSV file must include a header row and at least one student row');
+      }
+      const byRoll = new Map<string, { status: AttendanceStatus; remarks: string }>();
+      for (const cols of rows.slice(1)) {
+        const roll = (cols[0] ?? '').replace(/^'/, '').trim().toUpperCase();
+        const rawStatus = (cols[2] ?? '').trim().toUpperCase();
+        const validStatus: AttendanceStatus =
+          rawStatus === 'PRESENT' || rawStatus === 'ABSENT' || rawStatus === 'LATE' || rawStatus === 'EXCUSED'
+            ? rawStatus
+            : 'PRESENT';
+        if (roll) {
+          byRoll.set(roll, { status: validStatus, remarks: (cols[3] ?? '').trim() });
+        }
+      }
+      let matched = 0;
+      setDraftRows((prev) =>
+        prev.map((row) => {
+          const hit = byRoll.get(row.rollNumber.trim().toUpperCase());
+          if (!hit) return row;
+          matched++;
+          return { ...row, status: hit.status, remarks: hit.remarks || null };
+        }),
+      );
+      notify('success', `Imported attendance CSV for ${matched} student(s). Click Save Attendance to persist.`);
+    } catch (err) {
+      notifyError(err);
+    }
   }
 
   async function handleSave() {
@@ -190,6 +227,25 @@ export function AttendancePage() {
           />
           {draftRows.length > 0 && (
             <>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() =>
+                  downloadCsv(
+                    `attendance-template-${selectedDate}.csv`,
+                    ['Roll #', 'Student', 'Status (PRESENT|ABSENT|LATE|EXCUSED)', 'Remarks'],
+                    draftRows.map((row) => [row.rollNumber, row.studentName, row.status, row.remarks ?? '']),
+                  )
+                }
+              >
+                <i className="bi bi-file-earmark-spreadsheet me-1" />
+                Template CSV
+              </button>
+              <label className="btn btn-sm btn-outline-primary mb-0">
+                <i className="bi bi-upload me-1" />
+                Import CSV
+                <input type="file" accept=".csv,text/csv" className="d-none" onChange={handleCsvUpload} />
+              </label>
               <button
                 type="button"
                 className="btn btn-sm btn-outline-secondary"

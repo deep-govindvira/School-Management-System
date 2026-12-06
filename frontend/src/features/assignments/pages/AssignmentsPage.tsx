@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
@@ -6,6 +6,8 @@ import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { useAuth } from '../../auth';
+import { catalogService } from '../../catalog/services/catalogService';
+import type { SubjectSummary } from '../../catalog/types';
 import { useAssignments } from '../hooks/useAssignments';
 import type { AssignmentSummary } from '../types';
 
@@ -25,6 +27,15 @@ export function AssignmentsPage() {
 
   const [classFilter, setClassFilter] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [subjects, setSubjects] = useState<SubjectSummary[]>([]);
+
+  useEffect(() => {
+    if (!canManage) return;
+    catalogService
+      .getOverview()
+      .then((c) => setSubjects(c.subjects))
+      .catch(() => {});
+  }, [canManage]);
 
   // Create form state
   const [classId, setClassId] = useState('');
@@ -111,11 +122,17 @@ export function AssignmentsPage() {
               <div className="col-md-4">
                 <Input
                   label="Subject"
+                  list="catalog-assignment-subjects"
                   value={subjectName}
                   onChange={(e) => setSubjectName(e.target.value)}
                   placeholder="e.g. Mathematics (Standard)"
                   required
                 />
+                <datalist id="catalog-assignment-subjects">
+                  {subjects.map((sub) => (
+                    <option key={sub.id} value={sub.name} />
+                  ))}
+                </datalist>
               </div>
               <div className="col-md-4">
                 <Input

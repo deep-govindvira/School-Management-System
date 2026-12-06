@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
@@ -7,6 +7,8 @@ import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { downloadCsv, printFeeReceipt } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
+import { catalogService } from '../../catalog/services/catalogService';
+import type { FeeTemplateSummary } from '../../catalog/types';
 import { useFees } from '../hooks/useFees';
 import type { FeeBillSummary } from '../types';
 
@@ -23,20 +25,31 @@ function formatInr(amountMinor: number): string {
 export function FeesPage() {
   const { me, hasRole } = useAuth();
   const { notifyError } = useWorkspace();
-  const { overview, loading, createBill, payBill, deleteBill } = useFees();
+  const { overview, loading, createBill, issueToClass, payBill, deleteBill } = useFees();
   const today = new Date().toISOString().slice(0, 10);
 
   const canManage = hasRole('ACCOUNTANT') || hasRole('PRINCIPAL') || hasRole('SCHOOL_ADMIN');
 
   const [showAddForm, setShowAddForm] = useState(false);
+  const [issueMode, setIssueMode] = useState<'SINGLE' | 'CLASS'>('SINGLE');
+  const [feeTemplates, setFeeTemplates] = useState<FeeTemplateSummary[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'PENDING' | 'PAID'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
 
   // Issue fee bill state
   const [enrollmentId, setEnrollmentId] = useState('');
+  const [classId, setClassId] = useState('');
   const [title, setTitle] = useState('');
   const [amountInr, setAmountInr] = useState(12500);
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 15 * 86400000).toISOString().slice(0, 10));
+
+  useEffect(() => {
+    if (!canManage) return;
+    catalogService
+      .getOverview()
+      .then((c) => setFeeTemplates(c.feeTemplates))
+      .catch(() => {});
+  }, [canManage]);
 
   // Pay modal state
   const [payingBill, setPayingBill] = useState<FeeBillSummary | null>(null);
@@ -49,6 +62,7 @@ export function FeesPage() {
 
   const bills = overview?.bills ?? [];
   const enrollments = overview?.enrollments ?? [];
+  const classes = overview?.classes ?? [];
   const query = searchTerm.trim().toLowerCase();
 
   const filteredBills = bills.filter((b) => {
@@ -66,9 +80,14 @@ export function FeesPage() {
   async function handleCreate(e: FormEvent) {
     e.preventDefault();
     try {
-      await createBill({ enrollmentId, title, amountInr, dueDate });
+      if (issueMode === 'CLASS') {
+        await issueToClass({ classId, title, amountInr, dueDate });
+      } else {
+        await createBill({ enrollmentId, title, amountInr, dueDate });
+      }
       setTitle('');
       setEnrollmentId('');
+      setClassId('');
       setAmountInr(12500);
       setShowAddForm(false);
     } catch (err) {
@@ -111,33 +130,93 @@ export function FeesPage() {
           title={
             <>
               <i className="bi bi-receipt-cutoff text-primary me-2" />
-              Issue Student Fee Bill
+              {issueMode === 'CLASS' ? 'Issue Fee to Entire Class' : 'Issue Student Fee Bill'}
             </>
           }
           actions={
-            <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowAddForm(false)}>
-              Cancel
-            </button>
+            <div className="d-flex gap-2">
+              <div className="btn-group btn-group-sm" role="group">
+                <button
+                  type="button"
+                  className={`btn ${issueMode === 'SINGLE' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  onClick={() => setIssueMode('SINGLE')}
+                >
+                  Single Student
+                </button>
+                <button
+                  type="button"
+                  className={`btn ${issueMode === 'CLASS' ? 'btn-primary' : 'btn-outline-primary'}`}
+                  onClick={() => setIssueMode('CLASS')}
+                >
+                  Entire Class
+                </button>
+              </div>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setShowAddForm(false)}>
+                Cancel
+              </button>
+            </div>
           }
         >
           <form onSubmit={handleCreate}>
             <div className="row g-3">
-              <div className="col-md-6">
-                <label className="form-label fw-semibold small mb-1">Enrolled Student</label>
-                <select
-                  className="form-select"
-                  value={enrollmentId}
-                  onChange={(e) => setEnrollmentId(e.target.value)}
-                  required
-                >
-                  <option value="">Select student enrollment...</option>
-                  {enrollments.map((enr) => (
-                    <option key={enr.id} value={enr.id}>
-                      {enr.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {issueMode === 'SINGLE' ? (
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold small mb-1">Enrolled Student</label>
+                  <select
+                    className="form-select"
+                    value={enrollmentId}
+                    onChange={(e) => setEnrollmentId(e.target.value)}
+                    required
+                  >
+                    <option value="">Select student enrollment...</option>
+                    {enrollments.map((enr) => (
+                      <option key={enr.id} value={enr.id}>
+                        {enr.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              ) : (
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold small mb-1">Class / Section</label>
+                  <select
+                    className="form-select"
+                    value={classId}
+                    onChange={(e) => setClassId(e.target.value)}
+                    required
+                  >
+                    <option value="">Select class...</option>
+                    {classes.map((cls) => (
+                      <option key={cls.id} value={cls.id}>
+                        {cls.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+              {feeTemplates.length > 0 && (
+                <div className="col-md-6">
+                  <label className="form-label fw-semibold small mb-1">Quick Fill from Fee Head (Optional)</label>
+                  <select
+                    className="form-select"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const picked = feeTemplates.find((f) => f.id === e.target.value);
+                      if (picked) {
+                        setTitle(picked.title);
+                        setAmountInr(Math.round(picked.amountMinor / 100));
+                      }
+                    }}
+                  >
+                    <option value="">— Pick configured fee head —</option>
+                    {feeTemplates.map((tpl) => (
+                      <option key={tpl.id} value={tpl.id}>
+                        {tpl.title} ({formatInr(tpl.amountMinor)})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="col-md-6">
                 <Input
                   label="Fee Title"
@@ -147,7 +226,7 @@ export function FeesPage() {
                   required
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-3">
                 <Input
                   label="Amount (INR ₹)"
                   type="number"
@@ -158,7 +237,7 @@ export function FeesPage() {
                   required
                 />
               </div>
-              <div className="col-md-6">
+              <div className="col-md-3">
                 <Input
                   label="Due Date"
                   type="date"
@@ -169,9 +248,13 @@ export function FeesPage() {
               </div>
             </div>
             <div className="mt-3">
-              <Button type="submit" variant="primary" disabled={enrollments.length === 0}>
+              <Button
+                type="submit"
+                variant="primary"
+                disabled={issueMode === 'SINGLE' ? enrollments.length === 0 : classes.length === 0}
+              >
                 <i className="bi bi-check2-circle me-1" />
-                Issue Bill
+                {issueMode === 'CLASS' ? 'Issue Bills to Class' : 'Issue Bill'}
               </Button>
             </div>
           </form>

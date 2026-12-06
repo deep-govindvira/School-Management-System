@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { feesService } from '../services/feesService';
-import type { CreateFeeBillPayload, FeeLedgerOverview } from '../types';
+import type { BulkClassFeePayload, CreateFeeBillPayload, FeeLedgerOverview } from '../types';
 
 export function useFees() {
   const { notify, notifyError } = useWorkspace();
@@ -28,6 +28,12 @@ export function useFees() {
     await load();
   };
 
+  const issueToClass = async (payload: BulkClassFeePayload) => {
+    const res = await feesService.issueToClass(payload);
+    notify('success', `Issued '${payload.title}' to ${res.issuedCount} enrolled student(s)`);
+    await load();
+  };
+
   const payBill = async (billId: string, billNo: string, paymentRef?: string) => {
     await feesService.payBill(billId, paymentRef);
     notify('success', `Recorded payment for bill ${billNo}`);
@@ -44,6 +50,7 @@ export function useFees() {
     overview,
     loading,
     createBill,
+    issueToClass,
     payBill,
     deleteBill,
   };

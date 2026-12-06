@@ -17,16 +17,29 @@ export interface EnrollmentOption {
   label: string;
 }
 
+export interface ClassOption {
+  id: string;
+  label: string;
+}
+
 export interface FeeLedgerOverview {
   totalBilledMinor: number;
   collectedMinor: number;
   pendingMinor: number;
   bills: FeeBillSummary[];
   enrollments: EnrollmentOption[];
+  classes: ClassOption[];
 }
 
 export interface CreateFeeBillPayload {
   enrollmentId: string;
+  title: string;
+  amountInr: number;
+  dueDate: string;
+}
+
+export interface BulkClassFeePayload {
+  classId: string;
   title: string;
   amountInr: number;
   dueDate: string;

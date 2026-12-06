@@ -158,6 +158,14 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
                     <i className="bi bi-envelope-paper-fill" />
                     <span>Leave Requests</span>
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('remarks')}
+                  >
+                    <i className="bi bi-chat-square-text-fill" />
+                    <span>Remarks &amp; PTM</span>
+                  </button>
                 </>
               )}
             {onNavigate &&

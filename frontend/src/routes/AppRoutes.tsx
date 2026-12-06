@@ -7,6 +7,7 @@ import { AssignmentsPage } from '../features/assignments';
 import { AttendancePage } from '../features/attendance';
 import { AuditPage } from '../features/audit';
 import { ChangePasswordModal, useAuth } from '../features/auth';
+import { CatalogPage } from '../features/catalog';
 import { ClassesPage } from '../features/classes';
 import { DashboardPage } from '../features/dashboard';
 import { EnrollmentsPage } from '../features/enrollments';
@@ -17,6 +18,7 @@ import { LeavesPage } from '../features/leaves';
 import { LibraryPage } from '../features/library';
 import { NoticesPage } from '../features/notices';
 import { PlatformPage } from '../features/platform';
+import { RemarksPage } from '../features/remarks';
 import { SchoolUsersPage } from '../features/schoolUsers';
 import { TimetablePage } from '../features/timetable';
 import { useWorkspace } from '../store/workspaceStore';
@@ -34,8 +36,10 @@ const VALID_TABS: AppTab[] = [
   'leaves',
   'exams',
   'assignments',
+  'remarks',
   'fees',
   'library',
+  'catalog',
   'calendar',
   'notices',
   'audit',
@@ -89,7 +93,10 @@ export function AppRoutes() {
               <Header
                 activeTab={activeTab}
                 tenantName={me.tenant.name}
+                userId={me.userId}
                 roles={me.roles}
+                hasRole={hasRole}
+                onSelectTab={selectTab}
               />
 
               <main className="flex-grow-1 p-3 p-md-4">
@@ -157,6 +164,12 @@ export function AppRoutes() {
                     </ProtectedRoute>
                   )}
 
+                  {activeTab === 'remarks' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <RemarksPage />
+                    </ProtectedRoute>
+                  )}
+
                   {activeTab === 'fees' && (
                     <ProtectedRoute requiredAnyRoles={['ACCOUNTANT', 'PRINCIPAL', 'SCHOOL_ADMIN', 'PARENT', 'STUDENT']}>
                       <FeesPage />
@@ -176,6 +189,22 @@ export function AppRoutes() {
                       ]}
                     >
                       <LibraryPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'catalog' && (
+                    <ProtectedRoute
+                      requiredAnyRoles={[
+                        'SCHOOL_ADMIN',
+                        'PRINCIPAL',
+                        'TEACHER',
+                        'ACCOUNTANT',
+                        'LIBRARIAN',
+                        'PARENT',
+                        'STUDENT',
+                      ]}
+                    >
+                      <CatalogPage />
                     </ProtectedRoute>
                   )}
 
