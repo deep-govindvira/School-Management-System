@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { schoolUsersService } from '../services/schoolUsersService';
-import type { CreateSchoolUserPayload, SchoolUserSummary } from '../types';
+import type { CreateSchoolUserPayload, SchoolUserSummary, UpdateSchoolUserPayload } from '../types';
 
 export function useSchoolUsers() {
   const { notify, notifyError } = useWorkspace();
@@ -27,6 +27,17 @@ export function useSchoolUsers() {
     await load();
   };
 
+  const updateUser = async (userId: string, payload: UpdateSchoolUserPayload) => {
+    const updated = await schoolUsersService.updateUser(userId, payload);
+    notify('success', `Updated ${updated.fullName} (${updated.roles.join(', ').replace('_', ' ')})`);
+    await load();
+  };
+
+  const resetUserPassword = async (userId: string, email: string, password: string) => {
+    await schoolUsersService.resetUserPassword(userId, password);
+    notify('success', `Updated temporary password for ${email}`);
+  };
+
   const setUserStatus = async (userId: string, email: string, status: 'ACTIVE' | 'SUSPENDED') => {
     await schoolUsersService.updateUserStatus(userId, status);
     notify('success', status === 'SUSPENDED' ? `Suspended user ${email}` : `Activated user ${email}`);
@@ -43,6 +54,8 @@ export function useSchoolUsers() {
     users,
     loading,
     createUser,
+    updateUser,
+    resetUserPassword,
     setUserStatus,
     removeUser,
   };

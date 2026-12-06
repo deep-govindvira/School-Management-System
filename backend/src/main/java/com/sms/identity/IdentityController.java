@@ -4,6 +4,8 @@ import com.sms.platform.TenantLookupService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -30,6 +32,12 @@ public class IdentityController {
         return identityService.getMe();
     }
 
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changeOwnPassword(@Valid @RequestBody ChangePasswordRequest req) {
+        identityService.changeOwnPassword(req.currentPassword(), req.newPassword());
+    }
+
     @GetMapping("/roles")
     public List<RoleSummary> listRoles() {
         return identityService.listSystemRoles();
@@ -41,4 +49,8 @@ public class IdentityController {
     public record RoleSummary(String code, String name, String scope) {}
     public record MeResponse(UUID userId, String email, String fullName, Set<String> roles,
                              TenantLookupService.TenantSummary tenant, List<RoleSummary> systemRoles) {}
+    public record ChangePasswordRequest(
+            @NotBlank String currentPassword,
+            @NotBlank @Size(min = 8, message = "New password must be at least 8 characters") String newPassword
+    ) {}
 }

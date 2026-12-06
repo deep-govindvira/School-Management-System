@@ -114,6 +114,58 @@ public class SchoolUserService {
         }
     }
 
+    public SchoolUserController.SchoolUserSummary updateUser(UUID userId, SchoolUserController.UpdateSchoolUserRequest req) {
+        UUID tenantId = TenantContext.requireTenantId();
+        String nextRoleCode = req.roleCode().trim().toUpperCase();
+        if (!ALLOWED_SCHOOL_ROLES.contains(nextRoleCode)) {
+            throw new IllegalArgumentException("Invalid school role: " + nextRoleCode);
+        }
+
+        return transactionTemplate.execute(status -> {
+            User target = userRepository.findById(userId)
+                    .orElseThrow(() -> new DomainNotFoundException("User not found in this school"));
+
+            List<String> currentRoles = roleRepository.findRoleCodesByUserId(userId);
+            if ("ACTIVE".equals(target.getStatus())
+                    && currentRoles.contains("SCHOOL_ADMIN")
+                    && !"SCHOOL_ADMIN".equals(nextRoleCode)) {
+                ensureNotLastActiveSchoolAdmin(userId, "change the role of");
+            }
+
+            Role nextRole = roleRepository.findByCode(nextRoleCode)
+                    .orElseThrow(() -> new DomainNotFoundException("Role not found in school: " + nextRoleCode));
+
+            target.setFullName(req.fullName().trim());
+            target.setPhone(req.phone() != null && !req.phone().isBlank() ? req.phone().trim() : null);
+            userRepository.saveAndFlush(target);
+
+            if (!currentRoles.equals(List.of(nextRoleCode))) {
+                userRoleAssignmentRepository.deleteByUserId(userId);
+                userRoleAssignmentRepository.flush();
+
+                UserRoleAssignment assignment = new UserRoleAssignment();
+                assignment.setId(UUID.randomUUID());
+                assignment.setTenantId(tenantId);
+                assignment.setUserId(userId);
+                assignment.setRoleId(nextRole.getId());
+                userRoleAssignmentRepository.saveAndFlush(assignment);
+            }
+
+            log.info("School Admin updated user email={} role={} tenant={}", target.getEmail(), nextRoleCode, tenantId);
+            return new SchoolUserController.SchoolUserSummary(
+                    target.getId(), target.getEmail(), target.getFullName(), target.getPhone(), target.getStatus(), List.of(nextRoleCode)
+            );
+        });
+    }
+
+    public void resetPassword(UUID userId, String newPassword) {
+        User target = userRepository.findById(userId)
+                .orElseThrow(() -> new DomainNotFoundException("User not found in this school"));
+        cognitoDirectoryService.setPermanentPassword(target.getEmail(), newPassword);
+        log.info("School Admin reset temporary password for user email={} tenant={}",
+                target.getEmail(), TenantContext.requireTenantId());
+    }
+
     public SchoolUserController.SchoolUserSummary updateStatus(UUID userId, String rawStatus) {
         String nextStatus = CognitoDirectoryService.normalizeStatus(rawStatus);
         return transactionTemplate.execute(status -> {

@@ -2,16 +2,20 @@ package com.sms.identity;
 
 import com.sms.shared.error.GlobalExceptionHandler.DomainConflictException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import software.amazon.awssdk.services.cognitoidentityprovider.CognitoIdentityProviderClient;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminCreateUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminDeleteUserRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AdminSetUserPasswordRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.AttributeType;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.AuthFlowType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.CognitoIdentityProviderException;
+import software.amazon.awssdk.services.cognitoidentityprovider.model.InitiateAuthRequest;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.MessageActionType;
 import software.amazon.awssdk.services.cognitoidentityprovider.model.UsernameExistsException;
 
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -21,6 +25,9 @@ public class CognitoDirectoryService {
 
     @Value("${sms.aws.cognito.user-pool-id}")
     private String userPoolId;
+
+    @Value("${sms.aws.cognito.client-id}")
+    private String clientId;
 
     public CognitoDirectoryService(CognitoIdentityProviderClient cognitoClient) {
         this.cognitoClient = cognitoClient;
@@ -56,6 +63,21 @@ public class CognitoDirectoryService {
             throw new DomainConflictException("Email is already registered in authentication directory: " + email);
         } catch (CognitoIdentityProviderException e) {
             throw new IllegalArgumentException("Authentication provisioning rejected: " + e.awsErrorDetails().errorMessage());
+        }
+    }
+
+    public void verifyPassword(String email, String password) {
+        try {
+            cognitoClient.initiateAuth(InitiateAuthRequest.builder()
+                    .clientId(clientId)
+                    .authFlow(AuthFlowType.USER_PASSWORD_AUTH)
+                    .authParameters(Map.of(
+                            "USERNAME", email,
+                            "PASSWORD", password
+                    ))
+                    .build());
+        } catch (CognitoIdentityProviderException e) {
+            throw new AccessDeniedException("Current password is incorrect");
         }
     }
 

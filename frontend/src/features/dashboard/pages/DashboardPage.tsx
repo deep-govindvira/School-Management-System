@@ -6,9 +6,10 @@ import { useAuth } from '../../auth';
 
 interface DashboardPageProps {
   onNavigate?: (tab: AppTab) => void;
+  onChangePassword?: () => void;
 }
 
-export function DashboardPage({ onNavigate }: DashboardPageProps) {
+export function DashboardPage({ onNavigate, onChangePassword }: DashboardPageProps) {
   const { me, hasRole } = useAuth();
 
   if (!me) return null;
@@ -39,7 +40,7 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 onClick={() => onNavigate('platform')}
               >
                 <i className="bi bi-building-gear" />
-                <span>Register School &amp; Manage Admins</span>
+                <span>Schools &amp; Admins</span>
               </button>
             )}
             {onNavigate && hasRole('SCHOOL_ADMIN') && (
@@ -49,7 +50,37 @@ export function DashboardPage({ onNavigate }: DashboardPageProps) {
                 onClick={() => onNavigate('school_users')}
               >
                 <i className="bi bi-people-fill" />
-                <span>Manage School Users &amp; Roles</span>
+                <span>School Users</span>
+              </button>
+            )}
+            {onNavigate && (hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL') || hasRole('TEACHER')) && (
+              <button
+                type="button"
+                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                onClick={() => onNavigate('classes')}
+              >
+                <i className="bi bi-easel2-fill" />
+                <span>Classes &amp; Teachers</span>
+              </button>
+            )}
+            {onNavigate && !hasRole('SUPER_ADMIN') && (
+              <button
+                type="button"
+                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                onClick={() => onNavigate('notices')}
+              >
+                <i className="bi bi-megaphone-fill" />
+                <span>Notice Board</span>
+              </button>
+            )}
+            {onChangePassword && (
+              <button
+                type="button"
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+                onClick={onChangePassword}
+              >
+                <i className="bi bi-key" />
+                <span>Change Password</span>
               </button>
             )}
           </div>

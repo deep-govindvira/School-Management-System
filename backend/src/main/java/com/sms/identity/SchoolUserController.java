@@ -32,6 +32,21 @@ public class SchoolUserController {
         return schoolUserService.createUser(req);
     }
 
+    @PutMapping("/{userId}")
+    public SchoolUserSummary updateUser(
+            @PathVariable UUID userId,
+            @Valid @RequestBody UpdateSchoolUserRequest req) {
+        return schoolUserService.updateUser(userId, req);
+    }
+
+    @PutMapping("/{userId}/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void resetPassword(
+            @PathVariable UUID userId,
+            @Valid @RequestBody ResetUserPasswordRequest req) {
+        schoolUserService.resetPassword(userId, req.password());
+    }
+
     @PutMapping("/{userId}/status")
     public SchoolUserSummary updateStatus(
             @PathVariable UUID userId,
@@ -54,6 +69,16 @@ public class SchoolUserController {
     ) {}
 
     public record UpdateUserStatusRequest(@NotBlank String status) {}
+
+    public record UpdateSchoolUserRequest(
+            @NotBlank String fullName,
+            String phone,
+            @NotBlank String roleCode
+    ) {}
+
+    public record ResetUserPasswordRequest(
+            @NotBlank @Size(min = 8, message = "Password must be at least 8 characters") String password
+    ) {}
 
     public record SchoolUserSummary(
             UUID id,

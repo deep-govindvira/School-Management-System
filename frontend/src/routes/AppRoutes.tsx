@@ -3,15 +3,17 @@ import { AlertBanner } from '../components/common/AlertBanner';
 import { Footer } from '../components/layout/Footer';
 import { Header } from '../components/layout/Header';
 import { Sidebar } from '../components/layout/Sidebar';
-import { useAuth } from '../features/auth';
+import { ChangePasswordModal, useAuth } from '../features/auth';
+import { ClassesPage } from '../features/classes';
 import { DashboardPage } from '../features/dashboard';
+import { NoticesPage } from '../features/notices';
 import { PlatformPage } from '../features/platform';
 import { SchoolUsersPage } from '../features/schoolUsers';
 import { useWorkspace } from '../store/workspaceStore';
 import type { AppTab } from '../types/common';
 import { ProtectedRoute } from './ProtectedRoute';
 
-const VALID_TABS: AppTab[] = ['dashboard', 'platform', 'school_users'];
+const VALID_TABS: AppTab[] = ['dashboard', 'platform', 'school_users', 'classes', 'notices'];
 
 function tabFromHash(): AppTab {
   const hash = window.location.hash.replace(/^#/, '') as AppTab;
@@ -22,6 +24,7 @@ export function AppRoutes() {
   const { me, logout, hasRole } = useAuth();
   const { banner, clearBanner } = useWorkspace();
   const [activeTab, setActiveTab] = useState<AppTab>(() => tabFromHash());
+  const [changePassOpen, setChangePassOpen] = useState(false);
 
   useEffect(() => {
     const onHashChange = () => setActiveTab(tabFromHash());
@@ -37,6 +40,7 @@ export function AppRoutes() {
 
   const handleLogout = () => {
     clearBanner();
+    setChangePassOpen(false);
     setActiveTab('dashboard');
     logout();
   };
@@ -51,6 +55,7 @@ export function AppRoutes() {
               activeTab={activeTab}
               hasRole={hasRole}
               onSelectTab={selectTab}
+              onChangePassword={() => setChangePassOpen(true)}
               onLogout={handleLogout}
             />
 
@@ -65,7 +70,12 @@ export function AppRoutes() {
                 <div className="container-xxl px-0">
                   <AlertBanner banner={banner} />
 
-                  {activeTab === 'dashboard' && <DashboardPage onNavigate={selectTab} />}
+                  {activeTab === 'dashboard' && (
+                    <DashboardPage
+                      onNavigate={selectTab}
+                      onChangePassword={() => setChangePassOpen(true)}
+                    />
+                  )}
 
                   {activeTab === 'platform' && (
                     <ProtectedRoute requiredAnyRoles={['SUPER_ADMIN']}>
@@ -78,12 +88,36 @@ export function AppRoutes() {
                       <SchoolUsersPage />
                     </ProtectedRoute>
                   )}
+
+                  {activeTab === 'classes' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER']}>
+                      <ClassesPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'notices' && (
+                    <ProtectedRoute
+                      requiredAnyRoles={[
+                        'SCHOOL_ADMIN',
+                        'PRINCIPAL',
+                        'TEACHER',
+                        'ACCOUNTANT',
+                        'LIBRARIAN',
+                        'PARENT',
+                        'STUDENT',
+                      ]}
+                    >
+                      <NoticesPage />
+                    </ProtectedRoute>
+                  )}
                 </div>
               </main>
 
               <Footer />
             </div>
           </div>
+
+          <ChangePasswordModal open={changePassOpen} onClose={() => setChangePassOpen(false)} />
         </div>
       )}
     </ProtectedRoute>

@@ -6,6 +6,7 @@ interface SidebarProps {
   activeTab: AppTab;
   hasRole: (role: string) => boolean;
   onSelectTab: (tab: AppTab) => void;
+  onChangePassword: () => void;
   onLogout: () => void;
 }
 
@@ -14,6 +15,7 @@ function SidebarContent({
   activeTab,
   hasRole,
   onSelectTab,
+  onChangePassword,
   onLogout,
   dismissOnClick,
 }: SidebarProps & { dismissOnClick?: boolean }) {
@@ -23,6 +25,13 @@ function SidebarContent({
     { tab: 'dashboard', label: 'Home & Roles', icon: 'bi-house', show: true },
     { tab: 'platform', label: 'Schools & Admins', icon: 'bi-building-gear', show: hasRole('SUPER_ADMIN') },
     { tab: 'school_users', label: 'School Users', icon: 'bi-people-fill', show: hasRole('SCHOOL_ADMIN') },
+    {
+      tab: 'classes',
+      label: 'Classes & Teachers',
+      icon: 'bi-easel2-fill',
+      show: hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL') || hasRole('TEACHER'),
+    },
+    { tab: 'notices', label: 'Notice Board', icon: 'bi-megaphone-fill', show: !hasRole('SUPER_ADMIN') },
   ];
 
   return (
@@ -73,6 +82,15 @@ function SidebarContent({
             {me.roles.map((r) => r.replace('_', ' ')).join(', ')}
           </div>
         </div>
+        <button
+          type="button"
+          className="nav-link text-light d-flex align-items-center gap-2 w-100 text-start mb-1"
+          onClick={onChangePassword}
+          {...dismissAttrs}
+        >
+          <i className="bi bi-key" />
+          <span>Change Password</span>
+        </button>
         <button
           type="button"
           className="nav-link text-light d-flex align-items-center gap-2 w-100 text-start"

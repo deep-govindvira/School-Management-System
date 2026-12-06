@@ -14,3 +14,9 @@ export interface CreateSchoolUserPayload {
   roleCode: string;
   password: string;
 }
+
+export interface UpdateSchoolUserPayload {
+  fullName: string;
+  phone?: string;
+  roleCode: string;
+}

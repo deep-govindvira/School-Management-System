@@ -12,4 +12,10 @@ export const authService = {
     ),
 
   me: () => httpRequest<MeResponse>('/api/v1/me'),
+
+  changeOwnPassword: (currentPassword: string, newPassword: string) =>
+    httpRequest<void>('/api/v1/me/password', {
+      method: 'PUT',
+      body: JSON.stringify({ currentPassword, newPassword }),
+    }),
 };

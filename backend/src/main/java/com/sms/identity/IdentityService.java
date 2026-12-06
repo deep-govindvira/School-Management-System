@@ -38,6 +38,7 @@ public class IdentityService {
     );
 
     private final CognitoIdentityProviderClient cognitoClient;
+    private final CognitoDirectoryService cognitoDirectoryService;
     private final TenantLookupService tenantLookupService;
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -47,10 +48,12 @@ public class IdentityService {
 
     public IdentityService(
             CognitoIdentityProviderClient cognitoClient,
+            CognitoDirectoryService cognitoDirectoryService,
             TenantLookupService tenantLookupService,
             UserRepository userRepository,
             RoleRepository roleRepository) {
         this.cognitoClient = cognitoClient;
+        this.cognitoDirectoryService = cognitoDirectoryService;
         this.tenantLookupService = tenantLookupService;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
@@ -132,5 +135,15 @@ public class IdentityService {
 
     public List<IdentityController.RoleSummary> listSystemRoles() {
         return ALL_SYSTEM_ROLES;
+    }
+
+    public void changeOwnPassword(String currentPassword, String newPassword) {
+        TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
+        if (actor == null) {
+            throw new AccessDeniedException("Not authenticated");
+        }
+        cognitoDirectoryService.verifyPassword(actor.email(), currentPassword);
+        cognitoDirectoryService.setPermanentPassword(actor.email(), newPassword);
+        log.info("User changed own password email={} tenant={}", actor.email(), actor.tenantId());
     }
 }

@@ -18,7 +18,7 @@ type PendingUserAction =
 export function SchoolUsersPage() {
   const { me } = useAuth();
   const { notifyError } = useWorkspace();
-  const { users, loading, createUser, setUserStatus, removeUser } = useSchoolUsers();
+  const { users, loading, createUser, updateUser, resetUserPassword, setUserStatus, removeUser } = useSchoolUsers();
 
   const [tab, setTab] = useState<SchoolUsersTab>('list');
   const [searchQuery, setSearchQuery] = useState('');
@@ -35,6 +35,59 @@ export function SchoolUsersPage() {
   // Confirmation modal state
   const [pendingAction, setPendingAction] = useState<PendingUserAction | null>(null);
   const [submittingAction, setSubmittingAction] = useState(false);
+
+  // Edit user modal state
+  const [editingUser, setEditingUser] = useState<{
+    id: string;
+    email: string;
+    fullName: string;
+    phone: string;
+    roleCode: string;
+    isLastActiveAdmin: boolean;
+  } | null>(null);
+  const [savingEdit, setSavingEdit] = useState(false);
+
+  // Reset user password modal state
+  const [resetTarget, setResetTarget] = useState<{
+    id: string;
+    fullName: string;
+    email: string;
+  } | null>(null);
+  const [resetPass, setResetPass] = useState('');
+  const [resettingPass, setResettingPass] = useState(false);
+
+  async function handleSaveEdit(e: FormEvent) {
+    e.preventDefault();
+    if (!editingUser) return;
+    setSavingEdit(true);
+    try {
+      await updateUser(editingUser.id, {
+        fullName: editingUser.fullName,
+        phone: editingUser.phone || undefined,
+        roleCode: editingUser.roleCode,
+      });
+      setEditingUser(null);
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setSavingEdit(false);
+    }
+  }
+
+  async function handleResetPassword(e: FormEvent) {
+    e.preventDefault();
+    if (!resetTarget) return;
+    setResettingPass(true);
+    try {
+      await resetUserPassword(resetTarget.id, resetTarget.email, resetPass);
+      setResetTarget(null);
+      setResetPass('');
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setResettingPass(false);
+    }
+  }
 
   const activeSchoolAdminCount = users.filter(
     (u) => u.status === 'ACTIVE' && u.roles.includes('SCHOOL_ADMIN')
@@ -261,6 +314,34 @@ export function SchoolUsersPage() {
                             </td>
                             <td>
                               <div className="d-flex flex-wrap gap-1">
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-primary d-inline-flex align-items-center gap-1"
+                                  onClick={() =>
+                                    setEditingUser({
+                                      id: u.id,
+                                      email: u.email,
+                                      fullName: u.fullName,
+                                      phone: u.phone ?? '',
+                                      roleCode: u.roles[0] ?? 'TEACHER',
+                                      isLastActiveAdmin,
+                                    })
+                                  }
+                                >
+                                  <i className="bi bi-pencil-square" />
+                                  <span>Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1"
+                                  onClick={() => {
+                                    setResetTarget({ id: u.id, fullName: u.fullName, email: u.email });
+                                    setResetPass('');
+                                  }}
+                                >
+                                  <i className="bi bi-key" />
+                                  <span>Reset Password</span>
+                                </button>
                                 {isActive ? (
                                   <button
                                     type="button"
@@ -489,6 +570,169 @@ export function SchoolUsersPage() {
                   </span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editingUser && (
+        <div
+          className="modal d-block bg-dark bg-opacity-50"
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="editSchoolUserModalTitle"
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow">
+              <form onSubmit={handleSaveEdit}>
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="editSchoolUserModalTitle">
+                    <i className="bi bi-pencil-square text-primary" />
+                    <span>Edit User &amp; Role</span>
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    disabled={savingEdit}
+                    onClick={() => setEditingUser(null)}
+                  />
+                </div>
+                <div className="modal-body d-flex flex-column gap-3">
+                  <div className="small text-body-secondary">
+                    <i className="bi bi-envelope me-1" />
+                    <code>{editingUser.email}</code>
+                  </div>
+                  <div>
+                    <label className="form-label small fw-semibold">
+                      <i className="bi bi-person me-1" /> Full Name
+                    </label>
+                    <Input
+                      value={editingUser.fullName}
+                      onChange={(e) => setEditingUser({ ...editingUser, fullName: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label small fw-semibold">
+                      <i className="bi bi-telephone me-1" /> Phone
+                    </label>
+                    <Input
+                      value={editingUser.phone}
+                      onChange={(e) => setEditingUser({ ...editingUser, phone: e.target.value })}
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label small fw-semibold">
+                      <i className="bi bi-shield-check me-1" /> Role
+                    </label>
+                    <select
+                      className="form-select"
+                      value={editingUser.roleCode}
+                      disabled={editingUser.isLastActiveAdmin}
+                      onChange={(e) => setEditingUser({ ...editingUser, roleCode: e.target.value })}
+                    >
+                      {SCHOOL_ROLE_OPTIONS.map((r) => (
+                        <option key={r.code} value={r.code}>
+                          {r.name}
+                        </option>
+                      ))}
+                    </select>
+                    {editingUser.isLastActiveAdmin && (
+                      <small className="text-body-secondary d-block mt-1">
+                        <i className="bi bi-info-circle me-1" />
+                        Role cannot be changed because this is the last active School Admin.
+                      </small>
+                    )}
+                  </div>
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-1"
+                    disabled={savingEdit}
+                    onClick={() => setEditingUser(null)}
+                  >
+                    <i className="bi bi-x-lg" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary d-inline-flex align-items-center gap-1"
+                    disabled={savingEdit}
+                  >
+                    <i className="bi bi-check-lg" />
+                    <span>{savingEdit ? 'Saving...' : 'Save Changes'}</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resetTarget && (
+        <div
+          className="modal d-block bg-dark bg-opacity-50"
+          tabIndex={-1}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="resetSchoolUserPassModalTitle"
+        >
+          <div className="modal-dialog modal-dialog-centered">
+            <div className="modal-content shadow">
+              <form onSubmit={handleResetPassword}>
+                <div className="modal-header">
+                  <h5 className="modal-title fw-bold d-flex align-items-center gap-2" id="resetSchoolUserPassModalTitle">
+                    <i className="bi bi-key-fill text-primary" />
+                    <span>Reset User Password</span>
+                  </h5>
+                  <button
+                    type="button"
+                    className="btn-close"
+                    aria-label="Close"
+                    disabled={resettingPass}
+                    onClick={() => setResetTarget(null)}
+                  />
+                </div>
+                <div className="modal-body">
+                  <p className="mb-3">
+                    Set a new temporary password for <strong>{resetTarget.fullName}</strong> (
+                    <code>{resetTarget.email}</code>).
+                  </p>
+                  <label className="form-label small fw-semibold">
+                    <i className="bi bi-lock me-1" /> New Temporary Password
+                  </label>
+                  <Input
+                    type="password"
+                    placeholder="Minimum 8 characters"
+                    minLength={8}
+                    value={resetPass}
+                    onChange={(e) => setResetPass(e.target.value)}
+                    required
+                  />
+                </div>
+                <div className="modal-footer">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary d-inline-flex align-items-center gap-1"
+                    disabled={resettingPass}
+                    onClick={() => setResetTarget(null)}
+                  >
+                    <i className="bi bi-x-lg" />
+                    <span>Cancel</span>
+                  </button>
+                  <button
+                    type="submit"
+                    className="btn btn-primary d-inline-flex align-items-center gap-1"
+                    disabled={resettingPass}
+                  >
+                    <i className="bi bi-check-lg" />
+                    <span>{resettingPass ? 'Updating...' : 'Update Password'}</span>
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         </div>
