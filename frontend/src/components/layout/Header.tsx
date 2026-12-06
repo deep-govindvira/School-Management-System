@@ -13,7 +13,13 @@ const TAB_META: Record<AppTab, { title: string; icon: string }> = {
   platform: { title: 'Schools & Admins', icon: 'bi-building-gear' },
   school_users: { title: 'School Users & Roles', icon: 'bi-people-fill' },
   classes: { title: 'Classes & Class Teachers', icon: 'bi-easel2-fill' },
+  enrollments: { title: 'Students & Parent Links', icon: 'bi-mortarboard-fill' },
+  timetable: { title: 'Class Timetable', icon: 'bi-calendar-week-fill' },
+  attendance: { title: 'Attendance Tracking', icon: 'bi-calendar2-check-fill' },
+  fees: { title: 'Fee Ledger (INR)', icon: 'bi-currency-rupee' },
+  library: { title: 'Library Catalog & Loans', icon: 'bi-book-fill' },
   notices: { title: 'School Notice Board', icon: 'bi-megaphone-fill' },
+  audit: { title: 'Activity & Audit Log', icon: 'bi-clock-history' },
 };
 
 export function Header({ activeTab, tenantName, roles }: HeaderProps) {

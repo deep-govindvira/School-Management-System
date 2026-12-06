@@ -3,17 +3,35 @@ import { AlertBanner } from '../components/common/AlertBanner';
 import { Footer } from '../components/layout/Footer';
 import { Header } from '../components/layout/Header';
 import { Sidebar } from '../components/layout/Sidebar';
+import { AttendancePage } from '../features/attendance';
+import { AuditPage } from '../features/audit';
 import { ChangePasswordModal, useAuth } from '../features/auth';
 import { ClassesPage } from '../features/classes';
 import { DashboardPage } from '../features/dashboard';
+import { EnrollmentsPage } from '../features/enrollments';
+import { FeesPage } from '../features/fees';
+import { LibraryPage } from '../features/library';
 import { NoticesPage } from '../features/notices';
 import { PlatformPage } from '../features/platform';
 import { SchoolUsersPage } from '../features/schoolUsers';
+import { TimetablePage } from '../features/timetable';
 import { useWorkspace } from '../store/workspaceStore';
 import type { AppTab } from '../types/common';
 import { ProtectedRoute } from './ProtectedRoute';
 
-const VALID_TABS: AppTab[] = ['dashboard', 'platform', 'school_users', 'classes', 'notices'];
+const VALID_TABS: AppTab[] = [
+  'dashboard',
+  'platform',
+  'school_users',
+  'classes',
+  'enrollments',
+  'timetable',
+  'attendance',
+  'fees',
+  'library',
+  'notices',
+  'audit',
+];
 
 function tabFromHash(): AppTab {
   const hash = window.location.hash.replace(/^#/, '') as AppTab;
@@ -95,6 +113,46 @@ export function AppRoutes() {
                     </ProtectedRoute>
                   )}
 
+                  {activeTab === 'enrollments' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <EnrollmentsPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'timetable' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <TimetablePage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'attendance' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <AttendancePage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'fees' && (
+                    <ProtectedRoute requiredAnyRoles={['ACCOUNTANT', 'PRINCIPAL', 'SCHOOL_ADMIN', 'PARENT', 'STUDENT']}>
+                      <FeesPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'library' && (
+                    <ProtectedRoute
+                      requiredAnyRoles={[
+                        'SCHOOL_ADMIN',
+                        'PRINCIPAL',
+                        'TEACHER',
+                        'ACCOUNTANT',
+                        'LIBRARIAN',
+                        'PARENT',
+                        'STUDENT',
+                      ]}
+                    >
+                      <LibraryPage />
+                    </ProtectedRoute>
+                  )}
+
                   {activeTab === 'notices' && (
                     <ProtectedRoute
                       requiredAnyRoles={[
@@ -108,6 +166,12 @@ export function AppRoutes() {
                       ]}
                     >
                       <NoticesPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'audit' && (
+                    <ProtectedRoute requiredAnyRoles={['SUPER_ADMIN', 'SCHOOL_ADMIN', 'PRINCIPAL']}>
+                      <AuditPage />
                     </ProtectedRoute>
                   )}
                 </div>

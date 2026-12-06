@@ -5,7 +5,18 @@ export interface BannerMessage {
   text: string;
 }
 
-export type AppTab = 'dashboard' | 'platform' | 'school_users' | 'classes' | 'notices';
+export type AppTab =
+  | 'dashboard'
+  | 'platform'
+  | 'school_users'
+  | 'classes'
+  | 'enrollments'
+  | 'timetable'
+  | 'attendance'
+  | 'fees'
+  | 'library'
+  | 'notices'
+  | 'audit';
 
 export interface AuthSession {
   idToken: string;

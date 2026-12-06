@@ -21,6 +21,13 @@ function SidebarContent({
 }: SidebarProps & { dismissOnClick?: boolean }) {
   const dismissAttrs = dismissOnClick ? { 'data-bs-dismiss': 'offcanvas' as const } : {};
 
+  const isAcademicMember =
+    hasRole('SCHOOL_ADMIN') ||
+    hasRole('PRINCIPAL') ||
+    hasRole('TEACHER') ||
+    hasRole('PARENT') ||
+    hasRole('STUDENT');
+
   const navItems: { tab: AppTab; label: string; icon: string; show: boolean }[] = [
     { tab: 'dashboard', label: 'Home & Roles', icon: 'bi-house', show: true },
     { tab: 'platform', label: 'Schools & Admins', icon: 'bi-building-gear', show: hasRole('SUPER_ADMIN') },
@@ -31,7 +38,28 @@ function SidebarContent({
       icon: 'bi-easel2-fill',
       show: hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL') || hasRole('TEACHER'),
     },
+    { tab: 'enrollments', label: 'Students & Parents', icon: 'bi-mortarboard-fill', show: isAcademicMember },
+    { tab: 'timetable', label: 'Class Timetable', icon: 'bi-calendar-week-fill', show: isAcademicMember },
+    { tab: 'attendance', label: 'Attendance', icon: 'bi-calendar2-check-fill', show: isAcademicMember },
+    {
+      tab: 'fees',
+      label: 'Fee Ledger',
+      icon: 'bi-currency-rupee',
+      show:
+        hasRole('ACCOUNTANT') ||
+        hasRole('SCHOOL_ADMIN') ||
+        hasRole('PRINCIPAL') ||
+        hasRole('PARENT') ||
+        hasRole('STUDENT'),
+    },
+    { tab: 'library', label: 'School Library', icon: 'bi-book-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'notices', label: 'Notice Board', icon: 'bi-megaphone-fill', show: !hasRole('SUPER_ADMIN') },
+    {
+      tab: 'audit',
+      label: 'Activity Log',
+      icon: 'bi-clock-history',
+      show: hasRole('SUPER_ADMIN') || hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL'),
+    },
   ];
 
   return (

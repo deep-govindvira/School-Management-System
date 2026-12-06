@@ -1,5 +1,6 @@
 package com.sms.platform;
 
+import com.sms.audit.AuditService;
 import com.sms.identity.CognitoDirectoryService;
 import com.sms.identity.Role;
 import com.sms.identity.RoleRepository;
@@ -34,6 +35,7 @@ public class PlatformService {
     private final RoleRepository roleRepository;
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
     private final CognitoDirectoryService cognitoDirectoryService;
+    private final AuditService auditService;
     private final TransactionTemplate transactionTemplate;
 
     public PlatformService(
@@ -43,6 +45,7 @@ public class PlatformService {
             RoleRepository roleRepository,
             UserRoleAssignmentRepository userRoleAssignmentRepository,
             CognitoDirectoryService cognitoDirectoryService,
+            AuditService auditService,
             TransactionTemplate transactionTemplate) {
         this.tenantLookupService = tenantLookupService;
         this.tenantRepository = tenantRepository;
@@ -50,6 +53,7 @@ public class PlatformService {
         this.roleRepository = roleRepository;
         this.userRoleAssignmentRepository = userRoleAssignmentRepository;
         this.cognitoDirectoryService = cognitoDirectoryService;
+        this.auditService = auditService;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -83,7 +87,7 @@ public class PlatformService {
         String cognitoSub = cognitoDirectoryService.createUser(tenantId, adminEmail, req.adminPassword());
 
         try {
-            return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+            PlatformController.SchoolSummary summary = ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
                     transactionTemplate.execute(status -> {
                         Tenant tenant = new Tenant();
                         tenant.setId(tenantId);
@@ -134,6 +138,9 @@ public class PlatformService {
                         );
                     })
             );
+            auditService.record("SCHOOL_REGISTERED", "SCHOOL", tenantId.toString(),
+                    "Registered " + req.name().trim() + " (" + slug + ") with admin " + adminEmail);
+            return summary;
         } catch (RuntimeException ex) {
             cognitoDirectoryService.deleteUserQuietly(adminEmail);
             throw ex;
@@ -174,6 +181,8 @@ public class PlatformService {
         if (emailsToDelete != null) {
             emailsToDelete.forEach(cognitoDirectoryService::deleteUserQuietly);
         }
+        auditService.record("SCHOOL_DELETED", "SCHOOL", tenantId.toString(),
+                "Deleted " + tenant.getName() + " (" + tenant.getSlug() + ")");
     }
 
     public PlatformController.SchoolSummary updateSchoolStatus(UUID tenantId, String rawStatus) {
@@ -188,6 +197,8 @@ public class PlatformService {
         tenant.setUpdatedAt(OffsetDateTime.now());
         tenantRepository.saveAndFlush(tenant);
         tenantLookupService.evictTenantSlugCache(tenant.getSlug());
+        auditService.record("SUSPENDED".equals(nextStatus) ? "SCHOOL_SUSPENDED" : "SCHOOL_ACTIVATED",
+                "SCHOOL", tenantId.toString(), tenant.getName() + " -> " + nextStatus);
         log.info("Updated school slug={} status={}", tenant.getSlug(), nextStatus);
         return toSchoolSummary(tenant);
     }
@@ -206,6 +217,8 @@ public class PlatformService {
         tenant.setName(trimmedName);
         tenant.setUpdatedAt(OffsetDateTime.now());
         tenantRepository.saveAndFlush(tenant);
+        auditService.record("SCHOOL_RENAMED", "SCHOOL", tenantId.toString(),
+                "Renamed " + tenant.getSlug() + " to " + trimmedName);
         log.info("Renamed school slug={} name={}", tenant.getSlug(), trimmedName);
         return toSchoolSummary(tenant);
     }
@@ -232,7 +245,7 @@ public class PlatformService {
         String cognitoSub = cognitoDirectoryService.createUser(tenantId, email, req.password());
 
         try {
-            return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+            PlatformController.SchoolAdminSummary created = ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
                     transactionTemplate.execute(status -> {
                         Role role = roleRepository.findByCode("SCHOOL_ADMIN")
                                 .orElseThrow(() -> new DomainNotFoundException("SCHOOL_ADMIN role not found"));
@@ -259,6 +272,9 @@ public class PlatformService {
                         );
                     })
             );
+            auditService.record("SCHOOL_ADMIN_ADDED", "USER", created.userId().toString(),
+                    "Added " + email + " to " + tenant.getSlug());
+            return created;
         } catch (RuntimeException ex) {
             cognitoDirectoryService.deleteUserQuietly(email);
             throw ex;
@@ -323,6 +339,8 @@ public class PlatformService {
         if (cognitoEmailToDelete != null) {
             cognitoDirectoryService.deleteUserQuietly(cognitoEmailToDelete);
         }
+        auditService.record("SCHOOL_ADMIN_REMOVED", "USER", userId.toString(),
+                "Removed School Admin from " + tenant.getSlug());
     }
 
     public PlatformController.SchoolAdminSummary updateSchoolAdminStatus(UUID tenantId, UUID userId, String rawStatus) {
@@ -335,7 +353,7 @@ public class PlatformService {
         }
 
         try {
-            return ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
+            PlatformController.SchoolAdminSummary updated = ScopedValue.where(TenantContext.TENANT_ID, tenantId).call(() ->
                     transactionTemplate.execute(status -> {
                         List<User> admins = userRoleAssignmentRepository.findUsersByRoleCode("SCHOOL_ADMIN");
                         User target = admins.stream()
@@ -362,6 +380,9 @@ public class PlatformService {
                         );
                     })
             );
+            auditService.record("SUSPENDED".equals(nextStatus) ? "SCHOOL_ADMIN_SUSPENDED" : "SCHOOL_ADMIN_ACTIVATED",
+                    "USER", userId.toString(), updated.email() + " -> " + nextStatus);
+            return updated;
         } catch (RuntimeException ex) {
             throw ex;
         } catch (Throwable t) {
@@ -392,6 +413,8 @@ public class PlatformService {
         }
 
         cognitoDirectoryService.setPermanentPassword(targetEmail, newPassword);
+        auditService.record("SCHOOL_ADMIN_PASSWORD_RESET", "USER", userId.toString(),
+                "Reset temporary password for " + targetEmail + " in " + tenant.getSlug());
         log.info("Reset temporary password for SCHOOL_ADMIN email={} in school={}", targetEmail, tenant.getSlug());
     }
 

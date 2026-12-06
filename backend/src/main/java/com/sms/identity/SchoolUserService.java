@@ -1,5 +1,6 @@
 package com.sms.identity;
 
+import com.sms.audit.AuditService;
 import com.sms.shared.error.GlobalExceptionHandler.DomainConflictException;
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
@@ -27,6 +28,7 @@ public class SchoolUserService {
     private final RoleRepository roleRepository;
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
     private final CognitoDirectoryService cognitoDirectoryService;
+    private final AuditService auditService;
     private final TransactionTemplate transactionTemplate;
 
     public SchoolUserService(
@@ -34,11 +36,13 @@ public class SchoolUserService {
             RoleRepository roleRepository,
             UserRoleAssignmentRepository userRoleAssignmentRepository,
             CognitoDirectoryService cognitoDirectoryService,
+            AuditService auditService,
             TransactionTemplate transactionTemplate) {
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.userRoleAssignmentRepository = userRoleAssignmentRepository;
         this.cognitoDirectoryService = cognitoDirectoryService;
+        this.auditService = auditService;
         this.transactionTemplate = transactionTemplate;
     }
 
@@ -103,6 +107,8 @@ public class SchoolUserService {
                 assignment.setRoleId(role.getId());
                 userRoleAssignmentRepository.save(assignment);
 
+                auditService.record("SCHOOL_USER_CREATED", "USER", user.getId().toString(),
+                        "Created " + email + " (" + roleCode + ")");
                 log.info("School Admin created user email={} role={} tenant={}", email, roleCode, tenantId);
                 return new SchoolUserController.SchoolUserSummary(
                         user.getId(), user.getEmail(), user.getFullName(), user.getPhone(), user.getStatus(), List.of(roleCode)
@@ -151,6 +157,8 @@ public class SchoolUserService {
                 userRoleAssignmentRepository.saveAndFlush(assignment);
             }
 
+            auditService.record("SCHOOL_USER_UPDATED", "USER", target.getId().toString(),
+                    "Updated " + target.getEmail() + " (" + nextRoleCode + ")");
             log.info("School Admin updated user email={} role={} tenant={}", target.getEmail(), nextRoleCode, tenantId);
             return new SchoolUserController.SchoolUserSummary(
                     target.getId(), target.getEmail(), target.getFullName(), target.getPhone(), target.getStatus(), List.of(nextRoleCode)
@@ -162,6 +170,8 @@ public class SchoolUserService {
         User target = userRepository.findById(userId)
                 .orElseThrow(() -> new DomainNotFoundException("User not found in this school"));
         cognitoDirectoryService.setPermanentPassword(target.getEmail(), newPassword);
+        auditService.record("USER_PASSWORD_RESET", "USER", userId.toString(),
+                "Reset temporary password for " + target.getEmail());
         log.info("School Admin reset temporary password for user email={} tenant={}",
                 target.getEmail(), TenantContext.requireTenantId());
     }
@@ -180,6 +190,8 @@ public class SchoolUserService {
             userRepository.saveAndFlush(target);
 
             List<String> roles = roleRepository.findRoleCodesByUserId(userId);
+            auditService.record("SUSPENDED".equals(nextStatus) ? "SCHOOL_USER_SUSPENDED" : "SCHOOL_USER_ACTIVATED",
+                    "USER", target.getId().toString(), target.getEmail() + " -> " + nextStatus);
             log.info("Updated user email={} status={} in school={}",
                     target.getEmail(), nextStatus, TenantContext.requireTenantId());
             return new SchoolUserController.SchoolUserSummary(
@@ -199,6 +211,8 @@ public class SchoolUserService {
 
             userRepository.delete(target);
             userRepository.flush();
+            auditService.record("SCHOOL_USER_REMOVED", "USER", userId.toString(),
+                    "Removed " + target.getEmail());
             log.info("Removed user email={} from school={}", target.getEmail(), TenantContext.requireTenantId());
             return target.getEmail();
         });

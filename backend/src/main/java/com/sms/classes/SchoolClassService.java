@@ -1,5 +1,6 @@
 package com.sms.classes;
 
+import com.sms.audit.AuditService;
 import com.sms.identity.RoleRepository;
 import com.sms.identity.User;
 import com.sms.identity.UserRepository;
@@ -27,16 +28,19 @@ public class SchoolClassService {
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
     private final UserRoleAssignmentRepository userRoleAssignmentRepository;
+    private final AuditService auditService;
 
     public SchoolClassService(
             SchoolClassRepository classRepository,
             UserRepository userRepository,
             RoleRepository roleRepository,
-            UserRoleAssignmentRepository userRoleAssignmentRepository) {
+            UserRoleAssignmentRepository userRoleAssignmentRepository,
+            AuditService auditService) {
         this.classRepository = classRepository;
         this.userRepository = userRepository;
         this.roleRepository = roleRepository;
         this.userRoleAssignmentRepository = userRoleAssignmentRepository;
+        this.auditService = auditService;
     }
 
     public SchoolClassController.ClassesOverview listOverview() {
@@ -87,6 +91,8 @@ public class SchoolClassService {
         sc.setUpdatedAt(OffsetDateTime.now());
         SchoolClass saved = classRepository.saveAndFlush(sc);
 
+        auditService.record("CLASS_CREATED", "CLASS", saved.getId().toString(),
+                gradeName + " - " + sectionName + " (" + academicYear + ")");
         log.info("Created class {}-{} ({}) tenant={}", gradeName, sectionName, academicYear, tenantId);
         TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
         return toSummary(saved, teacher != null ? Map.of(teacher.getId(), teacher) : Map.of(),
@@ -121,6 +127,8 @@ public class SchoolClassService {
         sc.setUpdatedAt(OffsetDateTime.now());
         SchoolClass saved = classRepository.saveAndFlush(sc);
 
+        auditService.record("CLASS_UPDATED", "CLASS", saved.getId().toString(),
+                gradeName + " - " + sectionName + " (" + academicYear + ")");
         log.info("Updated class id={} {}-{} tenant={}", classId, gradeName, sectionName, TenantContext.requireTenantId());
         TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
         return toSummary(saved, teacher != null ? Map.of(teacher.getId(), teacher) : Map.of(),
@@ -132,6 +140,8 @@ public class SchoolClassService {
         SchoolClass sc = classRepository.findById(classId)
                 .orElseThrow(() -> new DomainNotFoundException("Class not found: " + classId));
         classRepository.delete(sc);
+        auditService.record("CLASS_DELETED", "CLASS", classId.toString(),
+                sc.getGradeName() + " - " + sc.getSectionName());
         log.info("Deleted class id={} tenant={}", classId, TenantContext.requireTenantId());
     }
 

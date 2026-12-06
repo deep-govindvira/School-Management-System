@@ -63,14 +63,74 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
                 <span>Classes &amp; Teachers</span>
               </button>
             )}
+            {onNavigate &&
+              (hasRole('SCHOOL_ADMIN') ||
+                hasRole('PRINCIPAL') ||
+                hasRole('TEACHER') ||
+                hasRole('PARENT') ||
+                hasRole('STUDENT')) && (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('attendance')}
+                  >
+                    <i className="bi bi-calendar2-check-fill" />
+                    <span>Attendance</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('timetable')}
+                  >
+                    <i className="bi bi-calendar-week-fill" />
+                    <span>Timetable</span>
+                  </button>
+                </>
+              )}
+            {onNavigate &&
+              (hasRole('ACCOUNTANT') ||
+                hasRole('PRINCIPAL') ||
+                hasRole('SCHOOL_ADMIN') ||
+                hasRole('PARENT') ||
+                hasRole('STUDENT')) && (
+                <button
+                  type="button"
+                  className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                  onClick={() => onNavigate('fees')}
+                >
+                  <i className="bi bi-currency-rupee" />
+                  <span>Fee Ledger</span>
+                </button>
+              )}
             {onNavigate && !hasRole('SUPER_ADMIN') && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                  onClick={() => onNavigate('library')}
+                >
+                  <i className="bi bi-book-fill" />
+                  <span>Library</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                  onClick={() => onNavigate('notices')}
+                >
+                  <i className="bi bi-megaphone-fill" />
+                  <span>Notice Board</span>
+                </button>
+              </>
+            )}
+            {onNavigate && (hasRole('SUPER_ADMIN') || hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL')) && (
               <button
                 type="button"
-                className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
-                onClick={() => onNavigate('notices')}
+                className="btn btn-outline-secondary d-inline-flex align-items-center gap-2"
+                onClick={() => onNavigate('audit')}
               >
-                <i className="bi bi-megaphone-fill" />
-                <span>Notice Board</span>
+                <i className="bi bi-clock-history" />
+                <span>Activity Log</span>
               </button>
             )}
             {onChangePassword && (

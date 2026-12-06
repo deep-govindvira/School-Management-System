@@ -1,5 +1,6 @@
 package com.sms.notices;
 
+import com.sms.audit.AuditService;
 import com.sms.identity.User;
 import com.sms.identity.UserRepository;
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
@@ -25,10 +26,12 @@ public class NoticeService {
 
     private final SchoolNoticeRepository noticeRepository;
     private final UserRepository userRepository;
+    private final AuditService auditService;
 
-    public NoticeService(SchoolNoticeRepository noticeRepository, UserRepository userRepository) {
+    public NoticeService(SchoolNoticeRepository noticeRepository, UserRepository userRepository, AuditService auditService) {
         this.noticeRepository = noticeRepository;
         this.userRepository = userRepository;
+        this.auditService = auditService;
     }
 
     public List<NoticeController.NoticeSummary> listNotices() {
@@ -61,6 +64,8 @@ public class NoticeService {
         notice.setUpdatedAt(OffsetDateTime.now());
         SchoolNotice saved = noticeRepository.saveAndFlush(notice);
 
+        auditService.record("NOTICE_PUBLISHED", "NOTICE", saved.getId().toString(),
+                saved.getTitle() + " (" + audience + ")");
         log.info("Posted school notice title='{}' audience={} tenant={}", saved.getTitle(), audience, tenantId);
         return toSummary(saved, actor.fullName());
     }
@@ -80,6 +85,8 @@ public class NoticeService {
         String authorName = userRepository.findById(saved.getAuthorUserId())
                 .map(User::getFullName)
                 .orElse("School Administration");
+        auditService.record("NOTICE_UPDATED", "NOTICE", saved.getId().toString(),
+                saved.getTitle() + " (" + audience + ")");
         log.info("Updated school notice id={} tenant={}", noticeId, TenantContext.requireTenantId());
         return toSummary(saved, authorName);
     }
@@ -89,6 +96,7 @@ public class NoticeService {
         SchoolNotice notice = noticeRepository.findById(noticeId)
                 .orElseThrow(() -> new DomainNotFoundException("Notice not found: " + noticeId));
         noticeRepository.delete(notice);
+        auditService.record("NOTICE_DELETED", "NOTICE", noticeId.toString(), notice.getTitle());
         log.info("Deleted school notice id={} tenant={}", noticeId, TenantContext.requireTenantId());
     }
 
