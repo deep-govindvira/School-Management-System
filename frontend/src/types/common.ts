@@ -13,6 +13,8 @@ export type AppTab =
   | 'enrollments'
   | 'timetable'
   | 'attendance'
+  | 'exams'
+  | 'assignments'
   | 'fees'
   | 'library'
   | 'notices'
@@ -20,5 +22,6 @@ export type AppTab =
 
 export interface AuthSession {
   idToken: string;
+  refreshToken?: string;
   tenantSlug: string;
 }

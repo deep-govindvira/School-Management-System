@@ -97,6 +97,28 @@ public class IdentityService {
         }
     }
 
+    public IdentityController.LoginResponse refresh(IdentityController.RefreshRequest req) {
+        TenantLookupService.TenantSummary tenant = tenantLookupService.getTenantBySlug(req.tenantSlug());
+        if (!"ACTIVE".equals(tenant.status())) {
+            throw new AccessDeniedException("School is not active");
+        }
+        try {
+            InitiateAuthResponse auth = cognitoClient.initiateAuth(InitiateAuthRequest.builder()
+                    .clientId(clientId)
+                    .authFlow(AuthFlowType.REFRESH_TOKEN_AUTH)
+                    .authParameters(Map.of("REFRESH_TOKEN", req.refreshToken()))
+                    .build());
+            var res = auth.authenticationResult();
+            String nextRefresh = StringUtils.hasText(res.refreshToken()) ? res.refreshToken() : req.refreshToken();
+            return new IdentityController.LoginResponse(
+                    res.idToken(), res.accessToken(), nextRefresh, res.expiresIn(), tenant
+            );
+        } catch (CognitoIdentityProviderException e) {
+            log.warn("Cognito token refresh rejected for tenant={}: {}", req.tenantSlug(), e.awsErrorDetails().errorMessage());
+            throw new AccessDeniedException("Session expired. Please sign in again.");
+        }
+    }
+
     @Transactional
     public TenantContext.ActorPrincipal loadActorForJwt(UUID tenantId, Jwt jwt) {
         if (!tenantLookupService.isActiveTenant(tenantId)) {

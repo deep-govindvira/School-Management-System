@@ -16,6 +16,8 @@ const TAB_META: Record<AppTab, { title: string; icon: string }> = {
   enrollments: { title: 'Students & Parent Links', icon: 'bi-mortarboard-fill' },
   timetable: { title: 'Class Timetable', icon: 'bi-calendar-week-fill' },
   attendance: { title: 'Attendance Tracking', icon: 'bi-calendar2-check-fill' },
+  exams: { title: 'Exams, Marks & Report Cards', icon: 'bi-award-fill' },
+  assignments: { title: 'Homework & Assignments', icon: 'bi-journal-text' },
   fees: { title: 'Fee Ledger (INR)', icon: 'bi-currency-rupee' },
   library: { title: 'Library Catalog & Loans', icon: 'bi-book-fill' },
   notices: { title: 'School Notice Board', icon: 'bi-megaphone-fill' },

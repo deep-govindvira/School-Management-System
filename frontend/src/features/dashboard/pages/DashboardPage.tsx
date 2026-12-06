@@ -1,8 +1,28 @@
+import { useEffect, useState } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Card } from '../../../components/common/Card';
+import { httpRequest } from '../../../services/api';
 import type { AppTab } from '../../../types/common';
 import { ROLE_ICONS } from '../../../utils/constants';
 import { useAuth } from '../../auth';
+
+interface SchoolDashboardSummary {
+  unlinkedStudentsCount: number;
+  pendingFeeBillsCount: number;
+  overdueFeeBillsCount: number;
+  pendingFeeAmountMinor: number;
+  activeLibraryLoansCount: number;
+  overdueLibraryLoansCount: number;
+  attendancePct: number | null;
+  lowAttendanceAlert: boolean;
+  upcomingAssignmentsCount: number;
+}
+
+const INR_FMT = new Intl.NumberFormat('en-IN', {
+  style: 'currency',
+  currency: 'INR',
+  maximumFractionDigits: 0,
+});
 
 interface DashboardPageProps {
   onNavigate?: (tab: AppTab) => void;
@@ -11,8 +31,34 @@ interface DashboardPageProps {
 
 export function DashboardPage({ onNavigate, onChangePassword }: DashboardPageProps) {
   const { me, hasRole } = useAuth();
+  const [summary, setSummary] = useState<SchoolDashboardSummary | null>(null);
+
+  const isSuperAdmin = hasRole('SUPER_ADMIN');
+  const userId = me?.userId ?? '';
+
+  useEffect(() => {
+    if (!userId || isSuperAdmin) {
+      setSummary(null);
+      return;
+    }
+    let active = true;
+    httpRequest<SchoolDashboardSummary>('/api/v1/school/dashboard-summary')
+      .then((data) => {
+        if (active) setSummary(data);
+      })
+      .catch(() => {
+        // Ignore silent KPI fetch error; core dashboard remains functional
+      });
+    return () => {
+      active = false;
+    };
+  }, [userId, isSuperAdmin]);
 
   if (!me) return null;
+
+  const isLeader = hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL');
+  const isAcademic = isLeader || hasRole('TEACHER') || hasRole('PARENT') || hasRole('STUDENT');
+  const isFinance = isLeader || hasRole('ACCOUNTANT') || hasRole('PARENT') || hasRole('STUDENT');
 
   return (
     <>
@@ -86,6 +132,22 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
                     <i className="bi bi-calendar-week-fill" />
                     <span>Timetable</span>
                   </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('exams')}
+                  >
+                    <i className="bi bi-award-fill" />
+                    <span>Marks &amp; Report Cards</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('assignments')}
+                  >
+                    <i className="bi bi-journal-text" />
+                    <span>Homework</span>
+                  </button>
                 </>
               )}
             {onNavigate &&
@@ -146,6 +208,154 @@ export function DashboardPage({ onNavigate, onChangePassword }: DashboardPagePro
           </div>
         </div>
       </div>
+
+      {!isSuperAdmin && summary && (
+        <div className="row g-3 mb-4">
+          {isFinance && (
+            <div className="col-sm-6 col-xl-3">
+              <div className="card shadow-sm h-100">
+                <div className="card-body d-flex flex-column justify-content-between">
+                  <div>
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <span className="text-muted small">Pending Fee Dues</span>
+                      {summary.overdueFeeBillsCount > 0 ? (
+                        <Badge tone="red">{summary.overdueFeeBillsCount} Overdue</Badge>
+                      ) : (
+                        <Badge tone="green">On Time</Badge>
+                      )}
+                    </div>
+                    <div className="fs-4 fw-bold">{INR_FMT.format(summary.pendingFeeAmountMinor / 100)}</div>
+                    <div className="small text-muted">{summary.pendingFeeBillsCount} pending bills</div>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                      onClick={() => onNavigate('fees')}
+                    >
+                      View Fee Ledger
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          <div className="col-sm-6 col-xl-3">
+            <div className="card shadow-sm h-100">
+              <div className="card-body d-flex flex-column justify-content-between">
+                <div>
+                  <div className="d-flex justify-content-between align-items-center mb-1">
+                    <span className="text-muted small">Library Loans</span>
+                    {summary.overdueLibraryLoansCount > 0 ? (
+                      <Badge tone="red">{summary.overdueLibraryLoansCount} Overdue</Badge>
+                    ) : (
+                      <Badge tone="blue">{summary.activeLibraryLoansCount} Active</Badge>
+                    )}
+                  </div>
+                  <div className="fs-4 fw-bold">{summary.activeLibraryLoansCount}</div>
+                  <div className="small text-muted">Currently issued books</div>
+                </div>
+                {onNavigate && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                    onClick={() => onNavigate('library')}
+                  >
+                    Open Library
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {isAcademic && (
+            <div className="col-sm-6 col-xl-3">
+              <div className="card shadow-sm h-100">
+                <div className="card-body d-flex flex-column justify-content-between">
+                  <div>
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <span className="text-muted small">Homework Due</span>
+                      <Badge tone="blue">Upcoming</Badge>
+                    </div>
+                    <div className="fs-4 fw-bold">{summary.upcomingAssignmentsCount}</div>
+                    <div className="small text-muted">Active upcoming assignments</div>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                      onClick={() => onNavigate('assignments')}
+                    >
+                      View Homework
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {summary.attendancePct !== null && (hasRole('PARENT') || hasRole('STUDENT')) && (
+            <div className="col-sm-6 col-xl-3">
+              <div className="card shadow-sm h-100">
+                <div className="card-body d-flex flex-column justify-content-between">
+                  <div>
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <span className="text-muted small">Attendance Rate</span>
+                      {summary.lowAttendanceAlert ? (
+                        <Badge tone="red">Below 75%</Badge>
+                      ) : (
+                        <Badge tone="green">Healthy</Badge>
+                      )}
+                    </div>
+                    <div className={`fs-4 fw-bold ${summary.lowAttendanceAlert ? 'text-danger' : 'text-success'}`}>
+                      {summary.attendancePct}%
+                    </div>
+                    <div className="small text-muted">Recorded attendance percentage</div>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                      onClick={() => onNavigate('attendance')}
+                    >
+                      View History
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {isLeader && (
+            <div className="col-sm-6 col-xl-3">
+              <div className="card shadow-sm h-100">
+                <div className="card-body d-flex flex-column justify-content-between">
+                  <div>
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <span className="text-muted small">Parent Links Needed</span>
+                      <Badge tone={summary.unlinkedStudentsCount > 0 ? 'amber' : 'green'}>
+                        {summary.unlinkedStudentsCount > 0 ? 'Action Needed' : 'Complete'}
+                      </Badge>
+                    </div>
+                    <div className="fs-4 fw-bold">{summary.unlinkedStudentsCount}</div>
+                    <div className="small text-muted">Enrolled students without parent</div>
+                  </div>
+                  {onNavigate && (
+                    <button
+                      type="button"
+                      className="btn btn-sm btn-outline-primary mt-3 align-self-start"
+                      onClick={() => onNavigate('enrollments')}
+                    >
+                      Manage Enrollments
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       <Card
         title={

@@ -2,6 +2,16 @@ import type { AuthSession } from '../types/common';
 import type { ProblemDetailError } from '../types/api';
 import { SESSION_STORAGE_KEY } from '../utils/constants';
 
+type SessionListener = (session: AuthSession | null) => void;
+const listeners = new Set<SessionListener>();
+
+export function subscribeSessionChange(listener: SessionListener): () => void {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
 export function loadSession(): AuthSession | null {
   const raw = localStorage.getItem(SESSION_STORAGE_KEY);
   if (!raw) return null;
@@ -18,6 +28,7 @@ export function saveSession(session: AuthSession | null): void {
   } else {
     localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
   }
+  listeners.forEach((listener) => listener(session));
 }
 
 export function applyAuthHeaders(options: RequestInit, session: AuthSession | null): Headers {

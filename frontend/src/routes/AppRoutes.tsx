@@ -3,12 +3,14 @@ import { AlertBanner } from '../components/common/AlertBanner';
 import { Footer } from '../components/layout/Footer';
 import { Header } from '../components/layout/Header';
 import { Sidebar } from '../components/layout/Sidebar';
+import { AssignmentsPage } from '../features/assignments';
 import { AttendancePage } from '../features/attendance';
 import { AuditPage } from '../features/audit';
 import { ChangePasswordModal, useAuth } from '../features/auth';
 import { ClassesPage } from '../features/classes';
 import { DashboardPage } from '../features/dashboard';
 import { EnrollmentsPage } from '../features/enrollments';
+import { ExamsPage } from '../features/exams';
 import { FeesPage } from '../features/fees';
 import { LibraryPage } from '../features/library';
 import { NoticesPage } from '../features/notices';
@@ -27,6 +29,8 @@ const VALID_TABS: AppTab[] = [
   'enrollments',
   'timetable',
   'attendance',
+  'exams',
+  'assignments',
   'fees',
   'library',
   'notices',
@@ -128,6 +132,18 @@ export function AppRoutes() {
                   {activeTab === 'attendance' && (
                     <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
                       <AttendancePage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'exams' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <ExamsPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'assignments' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <AssignmentsPage />
                     </ProtectedRoute>
                   )}
 

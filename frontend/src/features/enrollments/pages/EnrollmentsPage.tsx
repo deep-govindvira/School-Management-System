@@ -5,6 +5,7 @@ import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { downloadCsv } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useEnrollments } from '../hooks/useEnrollments';
 import type { EnrollmentSummary } from '../types';
@@ -259,6 +260,31 @@ export function EnrollmentsPage() {
           }
           actions={
             <div className="d-flex flex-wrap align-items-center gap-2">
+              {filteredEnrollments.length > 0 && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-secondary"
+                  onClick={() =>
+                    downloadCsv(
+                      'student-enrollments.csv',
+                      ['Roll #', 'Student Name', 'Student Email', 'Class', 'Academic Year', 'Class Teacher', 'Parent Name', 'Parent Email'],
+                      filteredEnrollments.map((item) => [
+                        item.rollNumber,
+                        item.studentName,
+                        item.studentEmail,
+                        item.className,
+                        item.academicYear,
+                        item.classTeacherName,
+                        item.parentName,
+                        item.parentEmail,
+                      ]),
+                    )
+                  }
+                >
+                  <i className="bi bi-download me-1" />
+                  Export CSV
+                </button>
+              )}
               {canManage && !showAddForm && (
                 <Button variant="primary" onClick={() => setShowAddForm(true)}>
                   <i className="bi bi-plus-lg me-1" />

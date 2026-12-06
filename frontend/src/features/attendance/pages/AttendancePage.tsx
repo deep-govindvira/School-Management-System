@@ -4,6 +4,7 @@ import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { downloadCsv } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useAttendance } from '../hooks/useAttendance';
 import type { AttendanceStatus, StudentAttendanceRow } from '../types';
@@ -189,6 +190,27 @@ export function AttendancePage() {
           />
           {draftRows.length > 0 && (
             <>
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() =>
+                  downloadCsv(
+                    `attendance-${selectedDate}.csv`,
+                    ['Date', 'Roll #', 'Student', 'Email', 'Status', 'Remarks'],
+                    draftRows.map((row) => [
+                      selectedDate,
+                      row.rollNumber,
+                      row.studentName,
+                      row.studentEmail,
+                      row.status,
+                      row.remarks,
+                    ]),
+                  )
+                }
+              >
+                <i className="bi bi-download me-1" />
+                Export CSV
+              </button>
               <button type="button" className="btn btn-sm btn-outline-success" onClick={markAllPresent}>
                 <i className="bi bi-check-all me-1" />
                 Mark All Present

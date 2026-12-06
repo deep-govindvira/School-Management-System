@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Card } from '../../../components/common/Card';
 import { Loader } from '../../../components/common/Loader';
+import { downloadCsv } from '../../../utils/exportUtils';
 import { useAudit } from '../hooks/useAudit';
 
 function toneForAction(action: string): 'default' | 'green' | 'red' | 'amber' | 'blue' {
@@ -45,10 +46,35 @@ export function AuditPage() {
         </>
       }
       actions={
-        <button type="button" className="btn btn-sm btn-outline-primary" onClick={refresh}>
-          <i className="bi bi-arrow-clockwise me-1" />
-          Refresh
-        </button>
+        <div className="d-flex gap-2">
+          {filteredLogs.length > 0 && (
+            <button
+              type="button"
+              className="btn btn-sm btn-outline-secondary"
+              onClick={() =>
+                downloadCsv(
+                  'activity-log.csv',
+                  ['Time', 'Actor', 'Action', 'Entity Type', 'Entity ID', 'Details'],
+                  filteredLogs.map((l) => [
+                    l.createdAt,
+                    l.actorEmail,
+                    l.action,
+                    l.entityType,
+                    l.entityId,
+                    l.details,
+                  ]),
+                )
+              }
+            >
+              <i className="bi bi-download me-1" />
+              Export CSV
+            </button>
+          )}
+          <button type="button" className="btn btn-sm btn-outline-primary" onClick={refresh}>
+            <i className="bi bi-arrow-clockwise me-1" />
+            Refresh
+          </button>
+        </div>
       }
     >
       <div className="row g-2 mb-3">

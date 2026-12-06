@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { authService } from '../features/auth/services/authService';
 import type { MeResponse } from '../features/auth/types';
-import { loadSession, saveSession } from '../services/interceptors';
+import { loadSession, saveSession, subscribeSessionChange } from '../services/interceptors';
 import type { AuthSession } from '../types/common';
 import { getErrorMessage } from '../utils/validators';
 
@@ -41,6 +41,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session]);
 
   useEffect(() => {
+    return subscribeSessionChange((updated) => {
+      setSession((prev) => {
+        if (prev?.idToken === updated?.idToken && prev?.tenantSlug === updated?.tenantSlug) {
+          return prev;
+        }
+        return updated;
+      });
+    });
+  }, []);
+
+  useEffect(() => {
     if (session) {
       void refreshMe();
     } else {
@@ -50,7 +61,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (tenantSlug: string, email: string, password: string) => {
     const res = await authService.login(tenantSlug, email, password);
-    const nextSession: AuthSession = { idToken: res.idToken, tenantSlug: res.tenant.slug };
+    const nextSession: AuthSession = {
+      idToken: res.idToken,
+      refreshToken: res.refreshToken,
+      tenantSlug: res.tenant.slug,
+    };
     saveSession(nextSession);
     setSession(nextSession);
   }, []);

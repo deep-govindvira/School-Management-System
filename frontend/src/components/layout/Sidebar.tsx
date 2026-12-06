@@ -41,6 +41,8 @@ function SidebarContent({
     { tab: 'enrollments', label: 'Students & Parents', icon: 'bi-mortarboard-fill', show: isAcademicMember },
     { tab: 'timetable', label: 'Class Timetable', icon: 'bi-calendar-week-fill', show: isAcademicMember },
     { tab: 'attendance', label: 'Attendance', icon: 'bi-calendar2-check-fill', show: isAcademicMember },
+    { tab: 'exams', label: 'Marks & Report Cards', icon: 'bi-award-fill', show: isAcademicMember },
+    { tab: 'assignments', label: 'Homework Board', icon: 'bi-journal-text', show: isAcademicMember },
     {
       tab: 'fees',
       label: 'Fee Ledger',

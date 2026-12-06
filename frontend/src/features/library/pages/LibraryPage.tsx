@@ -5,6 +5,7 @@ import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { downloadCsv } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useLibrary } from '../hooks/useLibrary';
 import type { BookSummary } from '../types';
@@ -24,6 +25,7 @@ export function LibraryPage() {
   } = useLibrary();
 
   const canManage = hasRole('LIBRARIAN') || hasRole('PRINCIPAL') || hasRole('SCHOOL_ADMIN');
+  const today = new Date().toISOString().slice(0, 10);
 
   const [activeView, setActiveView] = useState<'CATALOG' | 'LOANS'>('CATALOG');
   const [searchTerm, setSearchTerm] = useState('');
@@ -253,35 +255,64 @@ export function LibraryPage() {
             </>
           }
           actions={
-            canManage && (
-              <div className="d-flex flex-wrap gap-2">
-                {!showAddBook && (
-                  <button
-                    type="button"
-                    className="btn btn-sm btn-outline-primary"
-                    onClick={() => {
-                      setShowAddBook(true);
-                      setShowIssueLoan(false);
-                    }}
-                  >
-                    <i className="bi bi-plus-lg me-1" />
-                    Add Book
-                  </button>
-                )}
-                {!showIssueLoan && (
-                  <Button
-                    variant="primary"
-                    onClick={() => {
-                      setShowIssueLoan(true);
-                      setShowAddBook(false);
-                    }}
-                  >
-                    <i className="bi bi-journal-arrow-up me-1" />
-                    Issue Book
-                  </Button>
-                )}
-              </div>
-            )
+            <div className="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn btn-sm btn-outline-secondary"
+                onClick={() => {
+                  if (activeView === 'CATALOG') {
+                    downloadCsv(
+                      'library-catalog.csv',
+                      ['ISBN', 'Title', 'Author', 'Available Copies', 'Total Copies'],
+                      filteredBooks.map((b) => [b.isbn, b.title, b.author, b.availableCopies, b.totalCopies]),
+                    );
+                  } else {
+                    downloadCsv(
+                      'library-loans.csv',
+                      ['Book Title', 'ISBN', 'Borrower', 'Email', 'Issued At', 'Due Date', 'Status', 'Returned At'],
+                      filteredLoans.map((l) => [
+                        l.bookTitle,
+                        l.bookIsbn,
+                        l.borrowerName,
+                        l.borrowerEmail,
+                        l.issuedAt,
+                        l.dueDate,
+                        l.status,
+                        l.returnedAt,
+                      ]),
+                    );
+                  }
+                }}
+              >
+                <i className="bi bi-download me-1" />
+                Export CSV
+              </button>
+              {canManage && !showAddBook && (
+                <button
+                  type="button"
+                  className="btn btn-sm btn-outline-primary"
+                  onClick={() => {
+                    setShowAddBook(true);
+                    setShowIssueLoan(false);
+                  }}
+                >
+                  <i className="bi bi-plus-lg me-1" />
+                  Add Book
+                </button>
+              )}
+              {canManage && !showIssueLoan && (
+                <Button
+                  variant="primary"
+                  onClick={() => {
+                    setShowIssueLoan(true);
+                    setShowAddBook(false);
+                  }}
+                >
+                  <i className="bi bi-journal-arrow-up me-1" />
+                  Issue Book
+                </Button>
+              )}
+            </div>
           }
         >
           <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -399,6 +430,8 @@ export function LibraryPage() {
                               <div className="text-muted small mt-1">On {loan.returnedAt}</div>
                             )}
                           </div>
+                        ) : loan.dueDate < today ? (
+                          <Badge tone="red">OVERDUE</Badge>
                         ) : (
                           <Badge tone="amber">ISSUED</Badge>
                         )}

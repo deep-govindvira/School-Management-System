@@ -5,6 +5,7 @@ import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { downloadCsv, printFeeReceipt } from '../../../utils/exportUtils';
 import { useAuth } from '../../auth';
 import { useFees } from '../hooks/useFees';
 import type { FeeBillSummary } from '../types';
@@ -20,9 +21,10 @@ function formatInr(amountMinor: number): string {
 }
 
 export function FeesPage() {
-  const { hasRole } = useAuth();
+  const { me, hasRole } = useAuth();
   const { notifyError } = useWorkspace();
   const { overview, loading, createBill, payBill, deleteBill } = useFees();
+  const today = new Date().toISOString().slice(0, 10);
 
   const canManage = hasRole('ACCOUNTANT') || hasRole('PRINCIPAL') || hasRole('SCHOOL_ADMIN');
 
@@ -215,13 +217,40 @@ export function FeesPage() {
               </>
             }
             actions={
-              canManage &&
-              !showAddForm && (
-                <Button variant="primary" onClick={() => setShowAddForm(true)}>
-                  <i className="bi bi-plus-lg me-1" />
-                  Issue Fee Bill
-                </Button>
-              )
+              <div className="d-flex flex-wrap gap-2">
+                {filteredBills.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-secondary"
+                    onClick={() =>
+                      downloadCsv(
+                        'fee-ledger.csv',
+                        ['Bill #', 'Title', 'Student', 'Roll #', 'Class', 'Amount (INR)', 'Due Date', 'Status', 'Payment Ref'],
+                        filteredBills.map((b) => [
+                          b.billNo,
+                          b.title,
+                          b.studentName,
+                          b.rollNumber,
+                          b.className,
+                          (b.amountMinor / 100).toFixed(2),
+                          b.dueDate,
+                          b.status,
+                          b.paymentRef,
+                        ]),
+                      )
+                    }
+                  >
+                    <i className="bi bi-download me-1" />
+                    Export CSV
+                  </button>
+                )}
+                {canManage && !showAddForm && (
+                  <Button variant="primary" onClick={() => setShowAddForm(true)}>
+                    <i className="bi bi-plus-lg me-1" />
+                    Issue Fee Bill
+                  </Button>
+                )}
+              </div>
             }
           >
             <div className="row g-2 mb-3">
@@ -289,12 +318,24 @@ export function FeesPage() {
                                 <div className="text-muted small mt-1">Ref: {bill.paymentRef}</div>
                               )}
                             </div>
+                          ) : bill.dueDate < today ? (
+                            <Badge tone="red">OVERDUE</Badge>
                           ) : (
                             <Badge tone="amber">PENDING</Badge>
                           )}
                         </td>
                         <td>
                           <div className="d-flex gap-1">
+                            {bill.status === 'PAID' && (
+                              <button
+                                type="button"
+                                className="btn btn-sm btn-outline-primary"
+                                onClick={() => printFeeReceipt(bill, me?.tenant.name ?? 'School Fee Receipt')}
+                              >
+                                <i className="bi bi-printer me-1" />
+                                Receipt
+                              </button>
+                            )}
                             {bill.status === 'PENDING' && (
                               <button
                                 type="button"

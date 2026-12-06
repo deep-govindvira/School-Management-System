@@ -27,6 +27,11 @@ public class IdentityController {
         return identityService.login(req);
     }
 
+    @PostMapping("/auth/refresh")
+    public LoginResponse refresh(@Valid @RequestBody RefreshRequest req) {
+        return identityService.refresh(req);
+    }
+
     @GetMapping("/me")
     public MeResponse me() {
         return identityService.getMe();
@@ -44,6 +49,7 @@ public class IdentityController {
     }
 
     public record LoginRequest(@NotBlank String tenantSlug, @NotBlank @Email String email, @NotBlank String password) {}
+    public record RefreshRequest(@NotBlank String tenantSlug, @NotBlank String refreshToken) {}
     public record LoginResponse(String idToken, String accessToken, String refreshToken, Integer expiresIn,
                                 TenantLookupService.TenantSummary tenant) {}
     public record RoleSummary(String code, String name, String scope) {}
