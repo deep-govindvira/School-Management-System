@@ -218,6 +218,14 @@ export function DashboardPage({ onNavigate, onEditProfile, onChangePassword }: D
                   <i className="bi bi-life-preserver" />
                   <span>Helpdesk</span>
                 </button>
+                <button
+                  type="button"
+                  className="btn btn-primary d-inline-flex align-items-center gap-2"
+                  onClick={() => onNavigate('assistant')}
+                >
+                  <i className="bi bi-stars" />
+                  <span>Ask AI</span>
+                </button>
               </>
             )}
             {onNavigate && (hasRole('SUPER_ADMIN') || hasRole('SCHOOL_ADMIN') || hasRole('PRINCIPAL')) && (

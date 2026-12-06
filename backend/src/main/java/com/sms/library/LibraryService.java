@@ -1,5 +1,6 @@
 package com.sms.library;
 
+import com.sms.ai.KnowledgeChunkService;
 import com.sms.audit.AuditService;
 import com.sms.identity.User;
 import com.sms.identity.UserRepository;
@@ -22,16 +23,19 @@ public class LibraryService {
     private final LibraryLoanRepository loanRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
+    private final KnowledgeChunkService knowledgeChunkService;
 
     public LibraryService(
             LibraryBookRepository bookRepository,
             LibraryLoanRepository loanRepository,
             UserRepository userRepository,
-            AuditService auditService) {
+            AuditService auditService,
+            KnowledgeChunkService knowledgeChunkService) {
         this.bookRepository = bookRepository;
         this.loanRepository = loanRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
+        this.knowledgeChunkService = knowledgeChunkService;
     }
 
     public LibraryController.LibraryOverview listOverview() {
@@ -90,6 +94,7 @@ public class LibraryService {
 
         auditService.record("LIBRARY_BOOK_ADDED", "LIBRARY_BOOK", saved.getId().toString(),
                 "Added book '" + saved.getTitle() + "' (" + saved.getIsbn() + "), copies: " + saved.getTotalCopies());
+        indexBook(saved);
 
         return new LibraryController.BookSummary(
                 saved.getId(), saved.getIsbn(), saved.getTitle(), saved.getAuthor(),
@@ -113,6 +118,7 @@ public class LibraryService {
 
         auditService.record("LIBRARY_BOOK_UPDATED", "LIBRARY_BOOK", saved.getId().toString(),
                 "Updated '" + saved.getTitle() + "' (copies: " + saved.getTotalCopies() + ")");
+        indexBook(saved);
 
         return new LibraryController.BookSummary(
                 saved.getId(), saved.getIsbn(), saved.getTitle(), saved.getAuthor(),
@@ -127,7 +133,9 @@ public class LibraryService {
             throw new DomainConflictException("Cannot delete a book that currently has active issued loans");
         }
         String title = book.getTitle();
+        UUID tenantId = book.getTenantId();
         bookRepository.delete(book);
+        knowledgeChunkService.deleteSourceChunk(tenantId, "LIBRARY_BOOK", bookId);
         auditService.record("LIBRARY_BOOK_DELETED", "LIBRARY_BOOK", bookId.toString(),
                 "Deleted book '" + title + "'");
     }
@@ -204,6 +212,17 @@ public class LibraryService {
                 borrower != null ? borrower.getFullName() : "Unknown",
                 borrower != null ? borrower.getEmail() : "",
                 saved.getIssuedAt(), saved.getDueDate(), saved.getReturnedAt(), saved.getStatus());
+    }
+
+    private void indexBook(LibraryBook b) {
+        knowledgeChunkService.upsertSourceChunk(
+                b.getTenantId(),
+                "LIBRARY_BOOK",
+                b.getId(),
+                null,
+                b.getTitle(),
+                "Library Book: " + b.getTitle() + " by " + b.getAuthor() + " (ISBN " + b.getIsbn()
+                        + "), " + b.getAvailableCopies() + " of " + b.getTotalCopies() + " copies available.");
     }
 
     private LibraryController.LoanSummary toLoanSummary(

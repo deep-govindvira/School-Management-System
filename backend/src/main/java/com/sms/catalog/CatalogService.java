@@ -1,5 +1,6 @@
 package com.sms.catalog;
 
+import com.sms.ai.KnowledgeChunkService;
 import com.sms.audit.AuditService;
 import com.sms.shared.error.GlobalExceptionHandler.DomainConflictException;
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
@@ -16,14 +17,17 @@ public class CatalogService {
     private final SchoolSubjectRepository subjectRepository;
     private final FeeTemplateRepository feeTemplateRepository;
     private final AuditService auditService;
+    private final KnowledgeChunkService knowledgeChunkService;
 
     public CatalogService(
             SchoolSubjectRepository subjectRepository,
             FeeTemplateRepository feeTemplateRepository,
-            AuditService auditService) {
+            AuditService auditService,
+            KnowledgeChunkService knowledgeChunkService) {
         this.subjectRepository = subjectRepository;
         this.feeTemplateRepository = feeTemplateRepository;
         this.auditService = auditService;
+        this.knowledgeChunkService = knowledgeChunkService;
     }
 
     public CatalogController.CatalogOverview getOverview() {
@@ -78,6 +82,9 @@ public class CatalogService {
         FeeTemplate saved = feeTemplateRepository.save(tpl);
         auditService.record("FEE_TEMPLATE_ADDED", "FEE_TEMPLATE", saved.getId().toString(),
                 saved.getTitle() + " (INR " + req.amountInr() + ")");
+        knowledgeChunkService.upsertSourceChunk(
+                tenantId, "FEE_TEMPLATE", saved.getId(), null, saved.getTitle(),
+                "Standard Fee Head: " + saved.getTitle() + " - INR " + req.amountInr());
         return new CatalogController.FeeTemplateSummary(saved.getId(), saved.getTitle(), saved.getAmountMinor());
     }
 
@@ -86,6 +93,7 @@ public class CatalogService {
         FeeTemplate tpl = feeTemplateRepository.findById(templateId)
                 .orElseThrow(() -> new DomainNotFoundException("Fee head not found"));
         feeTemplateRepository.delete(tpl);
+        knowledgeChunkService.deleteSourceChunk(tpl.getTenantId(), "FEE_TEMPLATE", templateId);
         auditService.record("FEE_TEMPLATE_DELETED", "FEE_TEMPLATE", templateId.toString(),
                 "Deleted fee head '" + tpl.getTitle() + "'");
     }

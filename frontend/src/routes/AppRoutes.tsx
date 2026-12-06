@@ -3,6 +3,7 @@ import { AlertBanner } from '../components/common/AlertBanner';
 import { Footer } from '../components/layout/Footer';
 import { Header } from '../components/layout/Header';
 import { Sidebar } from '../components/layout/Sidebar';
+import { AiAssistantPage } from '../features/ai';
 import { AssignmentsPage } from '../features/assignments';
 import { AttendancePage } from '../features/attendance';
 import { AuditPage } from '../features/audit';
@@ -44,6 +45,7 @@ const VALID_TABS: AppTab[] = [
   'calendar',
   'notices',
   'tickets',
+  'assistant',
   'audit',
 ];
 
@@ -259,6 +261,22 @@ export function AppRoutes() {
                       ]}
                     >
                       <TicketsPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'assistant' && (
+                    <ProtectedRoute
+                      requiredAnyRoles={[
+                        'SCHOOL_ADMIN',
+                        'PRINCIPAL',
+                        'TEACHER',
+                        'ACCOUNTANT',
+                        'LIBRARIAN',
+                        'PARENT',
+                        'STUDENT',
+                      ]}
+                    >
+                      <AiAssistantPage />
                     </ProtectedRoute>
                   )}
 

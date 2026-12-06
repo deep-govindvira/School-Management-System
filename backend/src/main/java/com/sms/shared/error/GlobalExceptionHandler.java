@@ -73,6 +73,20 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
+    @ExceptionHandler(AiUnavailableException.class)
+    public ProblemDetail handleAiUnavailable(AiUnavailableException ex) {
+        ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, ex.getMessage());
+        pd.setTitle("AI Service Unavailable");
+        pd.setType(URI.create("https://sms.example.com/errors/ai-unavailable"));
+        return pd;
+    }
+
+    public static class AiUnavailableException extends RuntimeException {
+        public AiUnavailableException(String message) {
+            super(message);
+        }
+    }
+
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnhandled(Exception ex) {
         log.error("Unhandled exception", ex);

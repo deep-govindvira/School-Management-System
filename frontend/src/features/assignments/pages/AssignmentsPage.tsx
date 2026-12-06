@@ -2,9 +2,11 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Badge } from '../../../components/common/Badge';
 import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
+import { FormattedText } from '../../../components/common/FormattedText';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { aiService } from '../../ai/services/aiService';
 import { useAuth } from '../../auth';
 import { catalogService } from '../../catalog/services/catalogService';
 import type { SubjectSummary } from '../../catalog/types';
@@ -43,6 +45,7 @@ export function AssignmentsPage() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [dueDate, setDueDate] = useState(new Date(Date.now() + 5 * 86400000).toISOString().slice(0, 10));
+  const [draftingAi, setDraftingAi] = useState(false);
 
   // Delete confirmation modal
   const [pendingDelete, setPendingDelete] = useState<AssignmentSummary | null>(null);
@@ -153,7 +156,30 @@ export function AssignmentsPage() {
                 />
               </div>
               <div className="col-12">
-                <label className="form-label fw-semibold small mb-1">Instructions / Details (Optional)</label>
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <label className="form-label fw-semibold small mb-0">Instructions / Details (Optional)</label>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    disabled={!subjectName.trim() || draftingAi}
+                    onClick={async () => {
+                      setDraftingAi(true);
+                      try {
+                        const cls = classes.find((c) => c.id === classId)?.label;
+                        const res = await aiService.draftAssignment(subjectName, title || subjectName, cls);
+                        setTitle(res.title);
+                        setDescription(res.description);
+                      } catch (err) {
+                        notifyError(err);
+                      } finally {
+                        setDraftingAi(false);
+                      }
+                    }}
+                  >
+                    <i className="bi bi-stars me-1" />
+                    {draftingAi ? 'Drafting...' : 'Draft Homework with AI'}
+                  </button>
+                </div>
                 <textarea
                   className="form-control"
                   rows={3}
@@ -235,7 +261,7 @@ export function AssignmentsPage() {
                           </Badge>
                         </div>
                         {item.description && (
-                          <p className="small text-body-secondary mb-2 mt-2">{item.description}</p>
+                          <FormattedText text={item.description} className="small text-body-secondary mb-2 mt-2" />
                         )}
                       </div>
                       <div className="d-flex justify-content-between align-items-center pt-2 border-top small text-muted">

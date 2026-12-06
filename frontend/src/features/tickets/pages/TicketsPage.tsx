@@ -5,6 +5,7 @@ import { Card } from '../../../components/common/Card';
 import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { aiService } from '../../ai/services/aiService';
 import { useAuth } from '../../auth';
 import { useTickets } from '../hooks/useTickets';
 import type { SupportTicketSummary, TicketCategory, TicketStatus } from '../types';
@@ -33,6 +34,7 @@ export function TicketsPage() {
   const [nextStatus, setNextStatus] = useState<TicketStatus>('IN_PROGRESS');
   const [resolutionNote, setResolutionNote] = useState('');
   const [savingStatus, setSavingStatus] = useState(false);
+  const [draftingAi, setDraftingAi] = useState(false);
 
   const [pendingDelete, setPendingDelete] = useState<SupportTicketSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -195,8 +197,11 @@ export function TicketsPage() {
                         <p className="small mb-2">{t.description}</p>
                         {t.resolutionNote && (
                           <div className="p-2 rounded border bg-body small mb-2">
-                            <strong>Office Note:</strong> {t.resolutionNote}
-                            {t.resolvedByName && <span className="text-muted"> — {t.resolvedByName}</span>}
+                            <div className="fw-semibold mb-1">
+                              Office Note
+                              {t.resolvedByName && <span className="fw-normal text-muted"> — {t.resolvedByName}</span>}
+                            </div>
+                            <div className="text-break">{t.resolutionNote}</div>
                           </div>
                         )}
                       </div>
@@ -261,12 +266,37 @@ export function TicketsPage() {
                       <option value="RESOLVED">RESOLVED</option>
                     </select>
                   </div>
-                  <Input
-                    label="Resolution / Office Response Note"
-                    value={resolutionNote}
-                    onChange={(e) => setResolutionNote(e.target.value)}
-                    placeholder="e.g. Consolidated certificate ready at accounts desk."
-                  />
+                  <div>
+                    <div className="d-flex justify-content-between align-items-center mb-1">
+                      <label className="form-label fw-semibold small mb-0">Resolution / Office Response Note</label>
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-primary"
+                        disabled={draftingAi}
+                        onClick={async () => {
+                          setDraftingAi(true);
+                          try {
+                            const res = await aiService.draftTicketReply(resolving.id);
+                            setResolutionNote(res.draft);
+                          } catch (err) {
+                            notifyError(err);
+                          } finally {
+                            setDraftingAi(false);
+                          }
+                        }}
+                      >
+                        <i className="bi bi-stars me-1" />
+                        {draftingAi ? 'Drafting...' : 'Suggest Reply with AI'}
+                      </button>
+                    </div>
+                    <textarea
+                      className="form-control"
+                      rows={3}
+                      value={resolutionNote}
+                      onChange={(e) => setResolutionNote(e.target.value)}
+                      placeholder="e.g. Consolidated certificate ready at accounts desk."
+                    />
+                  </div>
                 </div>
                 <div className="modal-footer">
                   <button

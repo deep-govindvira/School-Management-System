@@ -11,6 +11,7 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+import org.testcontainers.utility.DockerImageName;
 
 import java.util.List;
 import java.util.UUID;
@@ -25,7 +26,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TenantIsolationRlsTest {
 
     @Container
-    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine")
+    static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(
+            DockerImageName.parse("pgvector/pgvector:pg17").asCompatibleSubstituteFor("postgres"))
             .withDatabaseName("sms_db")
             .withUsername("sms_migrator")
             .withPassword("sms_local_password");
@@ -100,7 +102,8 @@ class TenantIsolationRlsTest {
                 "student_remarks",
                 "school_subjects",
                 "fee_templates",
-                "support_tickets"
+                "support_tickets",
+                "ai_knowledge_chunks"
         );
 
         for (String table : tenantScopedTables) {

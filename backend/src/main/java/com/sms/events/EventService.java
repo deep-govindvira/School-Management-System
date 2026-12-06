@@ -1,5 +1,6 @@
 package com.sms.events;
 
+import com.sms.ai.KnowledgeChunkService;
 import com.sms.audit.AuditService;
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
@@ -17,10 +18,15 @@ public class EventService {
 
     private final SchoolEventRepository eventRepository;
     private final AuditService auditService;
+    private final KnowledgeChunkService knowledgeChunkService;
 
-    public EventService(SchoolEventRepository eventRepository, AuditService auditService) {
+    public EventService(
+            SchoolEventRepository eventRepository,
+            AuditService auditService,
+            KnowledgeChunkService knowledgeChunkService) {
         this.eventRepository = eventRepository;
         this.auditService = auditService;
+        this.knowledgeChunkService = knowledgeChunkService;
     }
 
     public List<EventController.EventSummary> listEvents() {
@@ -50,6 +56,10 @@ public class EventService {
 
         auditService.record("SCHOOL_EVENT_CREATED", "SCHOOL_EVENT", saved.getId().toString(),
                 "Added calendar " + saved.getCategory() + ": '" + saved.getTitle() + "' on " + saved.getEventDate());
+        knowledgeChunkService.upsertSourceChunk(
+                tenantId, "EVENT", saved.getId(), null, saved.getTitle(),
+                "School Calendar " + saved.getCategory() + " on " + saved.getEventDate() + ": " + saved.getTitle()
+                        + (saved.getDescription() != null ? " - " + saved.getDescription() : ""));
         return toSummary(saved);
     }
 
@@ -58,6 +68,7 @@ public class EventService {
         SchoolEvent ev = eventRepository.findById(eventId)
                 .orElseThrow(() -> new DomainNotFoundException("School event not found"));
         eventRepository.delete(ev);
+        knowledgeChunkService.deleteSourceChunk(ev.getTenantId(), "EVENT", eventId);
         auditService.record("SCHOOL_EVENT_DELETED", "SCHOOL_EVENT", eventId.toString(),
                 "Deleted calendar event '" + ev.getTitle() + "'");
     }

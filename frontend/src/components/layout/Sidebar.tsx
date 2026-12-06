@@ -63,6 +63,7 @@ function SidebarContent({
     { tab: 'calendar', label: 'Academic Calendar', icon: 'bi-calendar-event-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'notices', label: 'Notice Board', icon: 'bi-megaphone-fill', show: !hasRole('SUPER_ADMIN') },
     { tab: 'tickets', label: 'Helpdesk Tickets', icon: 'bi-life-preserver', show: !hasRole('SUPER_ADMIN') },
+    { tab: 'assistant', label: 'AI Assistant', icon: 'bi-stars', show: !hasRole('SUPER_ADMIN') },
     {
       tab: 'audit',
       label: 'Activity Log',

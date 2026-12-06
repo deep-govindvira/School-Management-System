@@ -41,6 +41,7 @@ const TAB_META: Record<AppTab, { title: string; icon: string }> = {
   calendar: { title: 'Academic Calendar & Holidays', icon: 'bi-calendar-event-fill' },
   notices: { title: 'School Notice Board', icon: 'bi-megaphone-fill' },
   tickets: { title: 'School Helpdesk Tickets', icon: 'bi-life-preserver' },
+  assistant: { title: 'VidyaSetu AI Assistant', icon: 'bi-stars' },
   audit: { title: 'Activity & Audit Log', icon: 'bi-clock-history' },
 };
 
@@ -120,6 +121,7 @@ export function Header({ activeTab, tenantName, userId, roles, hasRole, onSelect
       { tab: 'calendar', show: !isSuperAdmin },
       { tab: 'notices', show: !isSuperAdmin },
       { tab: 'tickets', show: !isSuperAdmin },
+      { tab: 'assistant', show: !isSuperAdmin },
       { tab: 'audit', show: isSuperAdmin || isLeader },
     ] as { tab: AppTab; show: boolean }[]
   )

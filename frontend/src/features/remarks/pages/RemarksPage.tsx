@@ -4,6 +4,7 @@ import { Button } from '../../../components/common/Button';
 import { Card } from '../../../components/common/Card';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
+import { aiService } from '../../ai/services/aiService';
 import { useAuth } from '../../auth';
 import { useRemarks } from '../hooks/useRemarks';
 import type { RemarkCategory, StudentRemarkSummary } from '../types';
@@ -29,6 +30,7 @@ export function RemarksPage() {
   const [enrollmentId, setEnrollmentId] = useState('');
   const [category, setCategory] = useState<RemarkCategory>('ACADEMIC');
   const [note, setNote] = useState('');
+  const [draftingAi, setDraftingAi] = useState(false);
 
   const [pendingDelete, setPendingDelete] = useState<StudentRemarkSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
@@ -43,6 +45,19 @@ export function RemarksPage() {
       setShowAddForm(false);
     } catch (err) {
       notifyError(err);
+    }
+  }
+
+  async function handleDraftWithAi() {
+    if (!enrollmentId) return;
+    setDraftingAi(true);
+    try {
+      const res = await aiService.draftRemark(enrollmentId, category, note);
+      setNote(res.draft);
+    } catch (err) {
+      notifyError(err);
+    } finally {
+      setDraftingAi(false);
     }
   }
 
@@ -107,7 +122,18 @@ export function RemarksPage() {
                 </select>
               </div>
               <div className="col-12">
-                <label className="form-label fw-semibold small mb-1">Feedback / Remark</label>
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <label className="form-label fw-semibold small mb-0">Feedback / Remark</label>
+                  <button
+                    type="button"
+                    className="btn btn-sm btn-outline-primary"
+                    disabled={!enrollmentId || draftingAi}
+                    onClick={handleDraftWithAi}
+                  >
+                    <i className="bi bi-stars me-1" />
+                    {draftingAi ? 'Drafting...' : 'Draft with AI'}
+                  </button>
+                </div>
                 <textarea
                   className="form-control"
                   rows={3}
