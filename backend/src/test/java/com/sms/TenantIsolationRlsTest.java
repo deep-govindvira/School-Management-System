@@ -55,9 +55,16 @@ class TenantIsolationRlsTest {
         assertThat(nalandaUsers).containsExactly(
                 "accountant@nalanda.edu.in",
                 "admin@nalanda.edu.in",
+                "ananya.iyer@nalanda.edu.in",
+                "dev.kulkarni@nalanda.edu.in",
+                "diya.patel@nalanda.edu.in",
+                "isha.nair@nalanda.edu.in",
+                "kabir.joshi@nalanda.edu.in",
                 "librarian@nalanda.edu.in",
                 "parent@nalanda.edu.in",
                 "principal@nalanda.edu.in",
+                "rohit.menon@nalanda.edu.in",
+                "sana.khan@nalanda.edu.in",
                 "student@nalanda.edu.in",
                 "teacher@nalanda.edu.in"
         );
@@ -65,7 +72,9 @@ class TenantIsolationRlsTest {
         List<String> takshashilaUsers = ScopedValue.where(TenantContext.TENANT_ID, TAKSHASHILA_ID)
                 .call(() -> jdbcTemplate.queryForList("SELECT email FROM users ORDER BY email", String.class));
         assertThat(takshashilaUsers).containsExactly(
+                "aditya.rao@takshashila.edu.in",
                 "admin@takshashila.edu.in",
+                "meera.kulkarni@takshashila.edu.in",
                 "principal@takshashila.edu.in"
         );
 
@@ -103,7 +112,11 @@ class TenantIsolationRlsTest {
                 "school_subjects",
                 "fee_templates",
                 "support_tickets",
-                "ai_knowledge_chunks"
+                "ai_knowledge_chunks",
+                "question_papers",
+                "question_paper_items",
+                "question_paper_submissions",
+                "question_paper_submission_answers"
         );
 
         for (String table : tenantScopedTables) {

@@ -18,6 +18,7 @@ import { FeesPage } from '../features/fees';
 import { LeavesPage } from '../features/leaves';
 import { LibraryPage } from '../features/library';
 import { NoticesPage } from '../features/notices';
+import { QuestionPapersPage } from '../features/papers';
 import { PlatformPage } from '../features/platform';
 import { RemarksPage } from '../features/remarks';
 import { SchoolUsersPage } from '../features/schoolUsers';
@@ -37,6 +38,7 @@ const VALID_TABS: AppTab[] = [
   'attendance',
   'leaves',
   'exams',
+  'papers',
   'assignments',
   'remarks',
   'fees',
@@ -163,6 +165,12 @@ export function AppRoutes() {
                   {activeTab === 'exams' && (
                     <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
                       <ExamsPage />
+                    </ProtectedRoute>
+                  )}
+
+                  {activeTab === 'papers' && (
+                    <ProtectedRoute requiredAnyRoles={['SCHOOL_ADMIN', 'PRINCIPAL', 'TEACHER', 'PARENT', 'STUDENT']}>
+                      <QuestionPapersPage />
                     </ProtectedRoute>
                   )}
 

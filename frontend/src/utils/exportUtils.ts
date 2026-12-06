@@ -320,3 +320,83 @@ export function printEnrollmentSlip(item: PrintableEnrollmentSlip, schoolName: s
   win.focus();
   win.print();
 }
+
+export interface PrintableQuestionPaperItem {
+  sortOrder: number;
+  questionType: string;
+  marks: number;
+  questionText: string;
+  options: string[];
+  answerKey: string | null;
+  explanation: string | null;
+  approved: boolean;
+}
+
+export interface PrintableQuestionPaper {
+  title: string;
+  subjectName: string;
+  className: string;
+  instructions: string | null;
+  durationMinutes: number;
+  totalMarks: number;
+  items: PrintableQuestionPaperItem[];
+}
+
+export function printQuestionPaper(
+  paper: PrintableQuestionPaper,
+  includeAnswers: boolean,
+  schoolName: string,
+): void {
+  const approvedItems = paper.items.filter((it) => it.approved);
+  const itemsToPrint = approvedItems.length > 0 ? approvedItems : paper.items;
+
+  const questionsHtml = itemsToPrint
+    .map((item, idx) => {
+      const optionsHtml =
+        item.options && item.options.length > 0
+          ? `<ol type="A">${item.options.map((opt) => `<li>${escapeHtml(opt)}</li>`).join('')}</ol>`
+          : '';
+      const answerHtml =
+        includeAnswers && item.answerKey
+          ? `<p><strong>Answer:</strong> ${escapeHtml(item.answerKey)}${
+              item.explanation ? ` — <em>${escapeHtml(item.explanation)}</em>` : ''
+            }</p>`
+          : '';
+      return `<li>
+        <p><strong>Q${idx + 1}.</strong> [${escapeHtml(item.questionType.replace('_', ' '))}] <strong>(${item.marks} ${
+        item.marks === 1 ? 'mark' : 'marks'
+      })</strong><br/>${escapeHtml(item.questionText)}</p>
+        ${optionsHtml}
+        ${answerHtml}
+      </li>`;
+    })
+    .join('');
+
+  const html = `<!doctype html>
+<html>
+<head><meta charset="utf-8"><title>${escapeHtml(paper.title)}${includeAnswers ? ' - Answer Key' : ''}</title></head>
+<body>
+  <h2>${escapeHtml(schoolName)}</h2>
+  <h3>${escapeHtml(paper.title)}${includeAnswers ? ' (Teacher Answer Key &amp; Marking Scheme)' : ''}</h3>
+  <table border="1" cellspacing="0" cellpadding="6" width="100%">
+    <tr>
+      <td><strong>Class:</strong> ${escapeHtml(paper.className)}</td>
+      <td><strong>Subject:</strong> ${escapeHtml(paper.subjectName)}</td>
+      <td><strong>Duration:</strong> ${paper.durationMinutes} mins</td>
+      <td><strong>Max Marks:</strong> ${paper.totalMarks}</td>
+    </tr>
+  </table>
+  ${paper.instructions ? `<p><strong>General Instructions:</strong> ${escapeHtml(paper.instructions)}</p>` : ''}
+  <hr />
+  <ol>${questionsHtml}</ol>
+</body>
+</html>`;
+
+  const win = window.open('', '_blank', 'width=820,height=720');
+  if (!win) return;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+  win.focus();
+  win.print();
+}

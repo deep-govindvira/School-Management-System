@@ -86,6 +86,24 @@ public class GeminiClient {
         return postJson("/v1beta/models/" + properties.getChatModel() + ":generateContent", body);
     }
 
+    public String generateJsonWithParts(
+            String systemInstruction,
+            List<Map<String, Object>> parts,
+            Map<String, Object> responseSchema) {
+        requireConfigured();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("systemInstruction", Map.of("parts", List.of(Map.of("text", systemInstruction))));
+        body.put("contents", List.of(Map.of("role", "user", "parts", parts)));
+        Map<String, Object> genConfig = new LinkedHashMap<>();
+        genConfig.put("responseMimeType", "application/json");
+        if (responseSchema != null && !responseSchema.isEmpty()) {
+            genConfig.put("responseSchema", responseSchema);
+        }
+        body.put("generationConfig", genConfig);
+        Map<String, Object> response = postJson("/v1beta/models/" + properties.getChatModel() + ":generateContent", body);
+        return extractFirstText(response);
+    }
+
     @SuppressWarnings("unchecked")
     public static Map<String, Object> extractCandidateContent(Map<String, Object> response) {
         Object candsObj = response.get("candidates");

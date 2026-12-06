@@ -15,6 +15,7 @@ export type AppTab =
   | 'attendance'
   | 'leaves'
   | 'exams'
+  | 'papers'
   | 'assignments'
   | 'remarks'
   | 'fees'

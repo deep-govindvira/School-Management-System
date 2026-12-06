@@ -33,7 +33,7 @@ export function saveSession(session: AuthSession | null): void {
 
 export function applyAuthHeaders(options: RequestInit, session: AuthSession | null): Headers {
   const headers = new Headers(options.headers);
-  if (!headers.has('Content-Type') && options.body) {
+  if (!headers.has('Content-Type') && options.body && !(options.body instanceof FormData)) {
     headers.set('Content-Type', 'application/json');
   }
   if (session?.idToken) {

@@ -146,6 +146,14 @@ export function DashboardPage({ onNavigate, onEditProfile, onChangePassword }: D
                   <button
                     type="button"
                     className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
+                    onClick={() => onNavigate('papers')}
+                  >
+                    <i className="bi bi-file-earmark-text-fill" />
+                    <span>Question Papers</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-primary d-inline-flex align-items-center gap-2"
                     onClick={() => onNavigate('assignments')}
                   >
                     <i className="bi bi-journal-text" />

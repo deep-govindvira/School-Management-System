@@ -45,6 +45,7 @@ function SidebarContent({
     { tab: 'attendance', label: 'Attendance', icon: 'bi-calendar2-check-fill', show: isAcademicMember },
     { tab: 'leaves', label: 'Leave Requests', icon: 'bi-envelope-paper-fill', show: isAcademicMember },
     { tab: 'exams', label: 'Marks & Report Cards', icon: 'bi-award-fill', show: isAcademicMember },
+    { tab: 'papers', label: 'Question Papers', icon: 'bi-file-earmark-text-fill', show: isAcademicMember },
     { tab: 'assignments', label: 'Homework Board', icon: 'bi-journal-text', show: isAcademicMember },
     { tab: 'remarks', label: 'Student Remarks & PTM', icon: 'bi-chat-square-text-fill', show: isAcademicMember },
     {
