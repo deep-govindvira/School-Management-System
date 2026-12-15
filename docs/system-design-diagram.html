@@ -13,7 +13,6 @@
       --muted: #475569;
       --primary: #1d4ed8;
       --accent: #0f766e;
-      --warn: #b45309;
       --badge-bg: #eff6ff;
     }
     @media (prefers-color-scheme: dark) {
@@ -25,7 +24,6 @@
         --muted: #94a3b8;
         --primary: #60a5fa;
         --accent: #2dd4bf;
-        --warn: #fbbf24;
         --badge-bg: #172554;
       }
     }
@@ -112,7 +110,7 @@
 <body>
   <div class="container">
     <h1>VidyaSetu — Multi-Tenant School Management System</h1>
-    <p class="subtitle">Current Architecture: React 19 + Bootstrap 5 · Spring Boot 4.0.5 (Java 25) · PostgreSQL 17 + pgvector RLS · Valkey 8 · Floci Cognito · Gemini 2.5 Flash</p>
+    <p class="subtitle">Current Architecture: React 19 + Bootstrap 5 · Spring Boot 4.0.5 (Java 25) · PostgreSQL 17 RLS (V1–V11) · Valkey 8 · Floci Cognito · Gemini Live Tools</p>
 
     <div class="diagram-card">
       <h2>1. Zero-Leakage Multi-Tenant Request Pipeline</h2>
@@ -139,37 +137,37 @@
         <div class="arrow">→</div>
         <div class="node">
           <strong>PostgreSQL 17 (RLS)</strong>
-          <span><code>sms_app (NOBYPASSRLS)</code> · 22 tables with <code>FORCE ROW LEVEL SECURITY</code></span>
+          <span><code>sms_app (NOBYPASSRLS)</code> · 24 active tables with <code>FORCE ROW LEVEL SECURITY</code></span>
         </div>
       </div>
     </div>
 
     <div class="diagram-card">
-      <h2>2. Gemini AI + pgvector RAG + Question Paper Pipeline</h2>
+      <h2>2. Gemini AI Live Tools &amp; Question Paper Pipeline (Zero RAG)</h2>
       <div class="flow-row">
         <div class="node">
-          <strong>School Updates &amp; Uploads</strong>
-          <span>Notices, Events, Library, Homework, Fee Heads, Custom Docs, Study Files</span>
+          <strong>Portal Chat &amp; Uploads</strong>
+          <span>AI Assistant chat · Inline copilots · Image/PDF/<code>.doc</code>/<code>.docx</code>/TXT uploads</span>
         </div>
         <div class="arrow">→</div>
         <div class="node">
-          <strong>Indexing &amp; Extraction</strong>
-          <span><code>gemini-embedding-001</code> (768d) · Apache POI (<code>.doc/.docx</code>) · Base64 PDF/Images</span>
+          <strong>GeminiClient + Rate Limit</strong>
+          <span>Valkey 30/hr limit · Auto retry &amp; fallback (<code>gemini-3.5-flash-lite</code> → <code>gemini-flash-latest</code>)</span>
         </div>
         <div class="arrow">→</div>
         <div class="node">
-          <strong>ai_knowledge_chunks &amp; papers</strong>
-          <span>HNSW Cosine Index + <code>question_papers</code> / <code>question_paper_items</code></span>
+          <strong>12 Role-Scoped Live Tools</strong>
+          <span>Real-time Notices, Events, Fees, Marks, Attendance, Timetable, Library, Homework, Papers</span>
         </div>
         <div class="arrow">→</div>
         <div class="node">
-          <strong>Gemini 2.5 Flash + Tools</strong>
-          <span>Valkey Rate Limit (30/hr) · RBAC Tool Calling · Structured JSON Q&amp;As</span>
+          <strong>Structured JSON Q&amp;As</strong>
+          <span>Apache POI + Base64 Vision → Saved as <code>question_papers</code> (<code>DRAFT</code>)</span>
         </div>
         <div class="arrow">→</div>
         <div class="node">
-          <strong>Teacher Review &amp; Student Quiz</strong>
-          <span>Approve &amp; Publish · Printable Paper/Key · Auto-Graded Interactive Quiz</span>
+          <strong>Teacher Review &amp; Quiz</strong>
+          <span>Approve &amp; Publish · Printable Paper/Key · Auto-Graded Student Quiz</span>
         </div>
       </div>
     </div>
@@ -200,16 +198,16 @@
         </div>
         <ul>
           <li>Virtual Threads enabled (<code>spring.threads.virtual.enabled=true</code>)</li>
-          <li>Flyway migrations <code>V1</code>–<code>V10</code> managed by <code>sms_migrator</code></li>
-          <li>Consistent RFC 9457 <code>ProblemDetail</code> error handling</li>
+          <li>Auto-imports <code>.env</code> for local IDE/CLI runs via <code>spring.config.import</code></li>
+          <li>Flyway migrations <code>V1</code>–<code>V11</code> managed by <code>sms_migrator</code></li>
         </ul>
       </div>
 
       <div class="card">
         <h2>Data &amp; Infrastructure Services</h2>
         <ul>
-          <li><strong>PostgreSQL 17 + pgvector:</strong> 1 shared <code>tenants</code> table + 22 RLS-enforced tables (including 4 question-paper/quiz tables and <code>ai_knowledge_chunks</code>).</li>
-          <li><strong>Valkey 8:</strong> Tenant slug lookup cache, RAG embedding cache, and per-user AI hourly rate limiting.</li>
+          <li><strong>PostgreSQL 17:</strong> 1 shared <code>tenants</code> table + 24 RLS-enforced tables (including 4 question-paper/quiz tables; <code>ai_knowledge_chunks</code> dropped in <code>V11</code>).</li>
+          <li><strong>Valkey 8:</strong> Tenant slug lookup cache and per-user AI hourly rate limiting.</li>
           <li><strong>Floci (:4566):</strong> Local AWS Cognito User Pool (<code>sms-local-pool</code>) for OIDC JWT login, refresh, and admin password management.</li>
           <li><strong>Adminer (:8082):</strong> Browser-based database inspection UI.</li>
         </ul>
@@ -219,7 +217,7 @@
         <h2>Role Matrix (8 Roles)</h2>
         <ul>
           <li><strong>SUPER_ADMIN:</strong> Platform schools, admins, and platform audit log (blocked from school data).</li>
-          <li><strong>SCHOOL_ADMIN / PRINCIPAL:</strong> School setup, users, classes, notices, events, approvals, AI knowledge base.</li>
+          <li><strong>SCHOOL_ADMIN / PRINCIPAL:</strong> School setup, users, classes, notices, events, leave/ticket approvals.</li>
           <li><strong>TEACHER:</strong> Classes, attendance, exam marks, homework, remarks, AI copilots, AI question papers &amp; grading.</li>
           <li><strong>ACCOUNTANT / LIBRARIAN:</strong> INR fee billing/templates vs. library books/loans.</li>
           <li><strong>PARENT / STUDENT:</strong> Scoped to own/linked class &amp; enrollment, interactive quizzes, hidden answer keys until released.</li>

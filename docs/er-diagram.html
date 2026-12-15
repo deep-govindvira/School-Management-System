@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>VidyaSetu — Database ER Diagram (23 Tables)</title>
+  <title>VidyaSetu — Database ER Diagram (25 Active Tables)</title>
   <style>
     :root {
       --bg: #f4f7fb;
@@ -129,7 +129,7 @@
 <body>
   <div class="container">
     <h1>VidyaSetu PostgreSQL 17 ER Diagram</h1>
-    <p class="subtitle">Flyway V1–V10 · 1 Shared Tenant Control Table + 22 Multi-Tenant RLS-Protected Tables (<code>sms_app NOBYPASSRLS</code>)</p>
+    <p class="subtitle">Flyway V1–V11 · 1 Shared Tenant Control Table + 24 Multi-Tenant RLS-Protected Tables (<code>sms_app NOBYPASSRLS</code>)</p>
 
     <div class="legend">
       <span><span class="tag pk">PK</span> Primary Key</span>
@@ -334,18 +334,8 @@
       </div>
     </div>
 
-    <div class="section-title ai">AI Knowledge RAG (pgvector) &amp; Question Papers / Interactive Quizzes (V8–V9)</div>
+    <div class="section-title ai">AI Question Papers &amp; Interactive Quizzes (V9)</div>
     <div class="grid">
-      <div class="entity">
-        <div class="entity-head"><span>ai_knowledge_chunks</span><span class="tag rls">RLS</span></div>
-        <div class="cols">
-          <div class="col-row"><span class="col-name"><span class="tag pk">PK</span> id</span><span class="col-type">UUID</span></div>
-          <div class="col-row"><span class="col-name"><span class="tag fk">FK</span> tenant_id, class_id</span><span class="col-type">UUID</span></div>
-          <div class="col-row"><span class="col-name"><span class="tag uk">UK</span> source_type, source_id</span><span class="col-type">VARCHAR/UUID</span></div>
-          <div class="col-row"><span class="col-name">title, content, embedding (HNSW)</span><span class="col-type">vector(768)</span></div>
-        </div>
-      </div>
-
       <div class="entity">
         <div class="entity-head"><span>question_papers</span><span class="tag rls">RLS</span></div>
         <div class="cols">
@@ -390,14 +380,13 @@
     <div class="rels">
       <strong>Foreign Key Cardinality Summary:</strong>
       <ul>
-        <li><code>tenants (1) ──&lt; (N)</code> all 22 RLS tables via <code>tenant_id ON DELETE CASCADE</code></li>
+        <li><code>tenants (1) ──&lt; (N)</code> all 24 RLS tables via <code>tenant_id ON DELETE CASCADE</code></li>
         <li><code>users (N) &lt;──&gt; (N) roles</code> through <code>user_role_assignments</code></li>
         <li><code>school_classes (1) ──&lt; (N) student_enrollments</code>, <code>class_timetable_slots</code>, <code>attendance_records</code>, <code>exam_marks</code>, <code>class_assignments</code>, <code>question_papers</code></li>
         <li><code>student_enrollments (1) ──&lt; (N) attendance_records</code>, <code>exam_marks</code>, <code>leave_requests</code>, <code>student_remarks</code>, <code>fee_bills</code>, <code>question_paper_submissions</code></li>
         <li><code>library_books (1) ──&lt; (N) library_loans</code> (borrowed by <code>users</code>)</li>
         <li><code>question_papers (1) ──&lt; (N) question_paper_items</code> &amp; <code>question_paper_submissions</code></li>
         <li><code>question_paper_submissions (1) ──&lt; (N) question_paper_submission_answers</code> (each linked to one <code>question_paper_items</code> row)</li>
-        <li><code>school_classes (1) ──&lt; (0..N) ai_knowledge_chunks</code> (optional class-level RAG scoping)</li>
       </ul>
     </div>
   </div>

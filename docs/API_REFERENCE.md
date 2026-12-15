@@ -92,14 +92,14 @@ All endpoints require `@PreAuthorize("hasRole('SUPER_ADMIN')")`.
 | | `POST /api/v1/school/question-papers/generate` (`multipart/form-data`) | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Upload `.png`/`.jpg`/`.webp`/`.gif`/`.pdf`/`.doc`/`.docx`/`.txt`/`.md`/`.csv`; Gemini creates `DRAFT` Q&As (`AiRateLimiter`) |
 | | `POST /api/v1/school/question-papers` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Create blank `DRAFT` paper manually |
 | | `PUT /api/v1/school/question-papers/{paperId}` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Update title, duration, instructions, `quizEnabled`, `showAnswersToStudents` |
-| | `POST /api/v1/school/question-papers/{paperId}/publish?publish=` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Publish (requires `>= 1` approved question) or revert to `DRAFT`; syncs RAG chunk |
+| | `POST /api/v1/school/question-papers/{paperId}/publish?publish=` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Publish (requires `>= 1` approved question) or revert to `DRAFT` |
 | | `DELETE /api/v1/school/question-papers/{paperId}` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Delete paper, questions, and submissions |
-| | `POST /api/v1/school/question-papers/{paperId}/items` & `PUT .../items/{itemId}` & `DELETE .../items/{itemId}` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Add, modify, approve/unapprove, or remove individual Q&As |
+| | `POST /api/v1/school/question-papers/{paperId}/items`, `PUT .../items/{itemId}`, `DELETE .../items/{itemId}` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Add, modify, approve/unapprove, or remove individual Q&As |
 | | `POST /api/v1/school/question-papers/{paperId}/approve-all?approved=` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Bulk approve or unapprove questions |
 | | `POST /api/v1/school/question-papers/{paperId}/submit` | `STUDENT` | Submit quiz answers; auto-grades objective items + AI pre-checks subjective items |
 | | `GET /api/v1/school/question-papers/{paperId}/submissions` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | List student quiz submissions |
 | | `PUT /api/v1/school/question-papers/submissions/{submissionId}/grade` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Finalize/override marks & feedback (`REVIEWED`) |
-| **Assignments** | `GET /api/v1/school/assignments` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER`, `PARENT`, `STUDENT` | List homework board (auto-indexed for RAG) |
+| **Assignments** | `GET /api/v1/school/assignments` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER`, `PARENT`, `STUDENT` | List homework board |
 | | `POST /api/v1/school/assignments` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Create homework |
 | | `DELETE /api/v1/school/assignments/{assignmentId}` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Delete homework |
 | **Remarks** | `GET /api/v1/school/remarks` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER`, `PARENT`, `STUDENT` | List student/PTM remarks |
@@ -118,33 +118,29 @@ All endpoints require `@PreAuthorize("hasRole('SUPER_ADMIN')")`.
 | | `PUT /api/v1/school/fees/{billId}/pay` | `ACCOUNTANT`, `PRINCIPAL`, `SCHOOL_ADMIN`, `PARENT`, `STUDENT` | Record payment |
 | | `DELETE /api/v1/school/fees/{billId}` | `ACCOUNTANT`, `PRINCIPAL`, `SCHOOL_ADMIN` | Delete fee bill |
 | **Library** | `GET /api/v1/school/library` | `!SUPER_ADMIN` | Books & active/returned loans |
-| | `POST /api/v1/school/library/books`, `PUT .../books/{bookId}`, `DELETE .../books/{bookId}` | `LIBRARIAN`, `SCHOOL_ADMIN`, `PRINCIPAL` | Manage catalog (auto-synced to RAG) |
+| | `POST /api/v1/school/library/books`, `PUT .../books/{bookId}`, `DELETE .../books/{bookId}` | `LIBRARIAN`, `SCHOOL_ADMIN`, `PRINCIPAL` | Manage library book catalog |
 | | `POST /api/v1/school/library/loans`, `PUT .../loans/{loanId}/return` | `LIBRARIAN`, `SCHOOL_ADMIN`, `PRINCIPAL` | Issue & return books |
 | **Catalog** | `GET /api/v1/school/catalog` | `!SUPER_ADMIN` | Subjects & standard fee templates |
 | | `POST/DELETE /api/v1/school/catalog/subjects/**` | `SCHOOL_ADMIN`, `PRINCIPAL` | Manage school subjects |
-| | `POST/DELETE /api/v1/school/catalog/fee-templates/**` | `ACCOUNTANT`, `SCHOOL_ADMIN`, `PRINCIPAL` | Manage fee templates (auto-synced to RAG) |
-| **Events** | `GET /api/v1/school/events` | `!SUPER_ADMIN` | School calendar events (auto-synced to RAG) |
+| | `POST/DELETE /api/v1/school/catalog/fee-templates/**` | `ACCOUNTANT`, `SCHOOL_ADMIN`, `PRINCIPAL` | Manage fee templates |
+| **Events** | `GET /api/v1/school/events` | `!SUPER_ADMIN` | School calendar events |
 | | `POST/DELETE /api/v1/school/events/**` | `SCHOOL_ADMIN`, `PRINCIPAL` | Create/delete calendar events |
 | **Notices** | `GET /api/v1/school/notices` | `!SUPER_ADMIN` | Audience-filtered notices (`ALL`, `STAFF`, `PARENTS_STUDENTS`) |
-| | `POST/PUT/DELETE /api/v1/school/notices/**` | `PRINCIPAL`, `SCHOOL_ADMIN` | Publish, edit, or delete notices (auto-synced to RAG) |
+| | `POST/PUT/DELETE /api/v1/school/notices/**` | `PRINCIPAL`, `SCHOOL_ADMIN` | Publish, edit, or delete notices |
 | **Tickets** | `GET`, `POST`, `DELETE /api/v1/school/tickets/**` | `!SUPER_ADMIN` | School helpdesk tickets |
 | | `PUT /api/v1/school/tickets/{ticketId}/status` | `SCHOOL_ADMIN`, `PRINCIPAL` | Update ticket status (`OPEN`/`IN_PROGRESS`/`RESOLVED`) & office note |
 | **Audit** | `GET /api/v1/audit-logs` | `SUPER_ADMIN`, `SCHOOL_ADMIN`, `PRINCIPAL` | Tenant-scoped activity & audit history |
 
 ---
 
-## 7. AI Assistant & Knowledge Base (`AiController` — `/api/v1/ai`)
+## 7. AI Assistant & Drafting Copilots (`AiController` — `/api/v1/ai`)
 
-`POST /ask`, `/draft-remark`, `/draft-assignment`, and `/draft-ticket-reply` are protected by `AiRateLimiter` (`30` req/hr/user by default) and return HTTP `503` if `GEMINI_API_KEY` is missing or quota is exceeded.
+`POST /ask`, `/draft-remark`, `/draft-assignment`, and `/draft-ticket-reply` are protected by `AiRateLimiter` (`30` req/hr/user by default) and return HTTP `503` if `GEMINI_API_KEY` is missing, quota/capacity is exceeded, or Gemini fails.
 
 | Method | Endpoint | Roles Allowed | Description |
 | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/ai/ask` | `!SUPER_ADMIN` | Multi-turn RAG + role-scoped live tool Q&A; returns `{ answer }` |
+| `GET` | `/api/v1/ai/status` | `!SUPER_ADMIN` | Returns `{ geminiConfigured, chatModel }` |
+| `POST` | `/api/v1/ai/ask` | `!SUPER_ADMIN` | Multi-turn Q&A with 12 live role-scoped tools; returns `{ answer }` |
 | `POST` | `/api/v1/ai/draft-remark` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Drafts student PTM/progress remark from attendance & exam marks |
 | `POST` | `/api/v1/ai/draft-assignment` | `SCHOOL_ADMIN`, `PRINCIPAL`, `TEACHER` | Drafts homework title and structured exercises |
-| `POST` | `/api/v1/ai/draft-ticket-reply` | `SCHOOL_ADMIN`, `PRINCIPAL` | Drafts polite helpdesk response grounded in school RAG knowledge |
-| `GET` | `/api/v1/ai/knowledge` | `!SUPER_ADMIN` | Gemini status + embedding stats (chunk list returned only to `SCHOOL_ADMIN`/`PRINCIPAL`) |
-| `POST` | `/api/v1/ai/knowledge` | `SCHOOL_ADMIN`, `PRINCIPAL` | Add custom policy/FAQ document (`CUSTOM_DOC`) |
-| `DELETE` | `/api/v1/ai/knowledge/{chunkId}` | `SCHOOL_ADMIN`, `PRINCIPAL` | Delete knowledge chunk |
-| `POST` | `/api/v1/ai/knowledge/reindex` | `SCHOOL_ADMIN`, `PRINCIPAL` | Generate/refresh `768d` Gemini embeddings (`?forceAll=true` optional) |
-| `GET` | `/api/v1/ai/library-search?q=` | `!SUPER_ADMIN` | Semantic + keyword library book ID ranking |
+| `POST` | `/api/v1/ai/draft-ticket-reply` | `SCHOOL_ADMIN`, `PRINCIPAL` | Drafts polite helpdesk response using live notices & fee heads |

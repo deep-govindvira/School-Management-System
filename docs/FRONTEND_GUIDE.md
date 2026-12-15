@@ -31,12 +31,12 @@ The frontend is built with **React 19**, **TypeScript 5.7**, **Vite 6**, **Boots
 | `#assignments` | `assignments` | Academic members | Class homework board + **Draft Homework with AI** copilot + Markdown rendering |
 | `#remarks` | `remarks` | Academic members | PTM & progress remarks + parent acknowledgement + **Draft with AI** copilot |
 | `#fees` | `fees` | `ACCOUNTANT`, `SCHOOL_ADMIN`, `PRINCIPAL`, `PARENT`, `STUDENT` | INR fee ledger, bulk class billing from fee templates, payment recording, printable fee receipt |
-| `#library` | `library` | All except `SUPER_ADMIN` | Book catalog, issue/return loans, overdue badges, **AI Search** semantic search |
+| `#library` | `library` | All except `SUPER_ADMIN` | Book catalog search (title, author, ISBN), issue/return loans, overdue badges |
 | `#catalog` | `catalog` | All except `SUPER_ADMIN` | Subjects & standard INR fee templates |
-| `#calendar` | `events` | All except `SUPER_ADMIN` | Academic calendar (`HOLIDAY`, `EXAM`, `EVENT`, `MEETING`) |
+| `#calendar` | `events` | All except `SUPER_ADMIN` | Academic calendar (`HOLIDAY`, `EXAM`, `PTM`, `EVENT`) |
 | `#notices` | `notices` | All except `SUPER_ADMIN` | Audience-scoped notice board (`ALL`, `STAFF`, `PARENTS_STUDENTS`) |
 | `#tickets` | `tickets` | All except `SUPER_ADMIN` | Helpdesk ticket tracking + **Suggest Reply with AI** copilot for office staff |
-| `#assistant` | `ai` | All except `SUPER_ADMIN` | VidyaSetu AI Assistant chat (`FormattedText` Markdown renderer) + Knowledge Base Manager (`Add Doc`, `Embed Pending Vectors`, `Re-embed All`) for admins/principals |
+| `#assistant` | `ai` | All except `SUPER_ADMIN` | VidyaSetu AI Assistant chat powered by live role-scoped tools (`FormattedText` Markdown renderer + Copy button) |
 | `#audit` | `audit` | `SUPER_ADMIN`, `SCHOOL_ADMIN`, `PRINCIPAL` | Tenant-scoped activity & security log |
 
 ---

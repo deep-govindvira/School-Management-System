@@ -1,10 +1,10 @@
-# VidyaSetu — Complete Entity-Relationship (ER) Diagram (23 Tables)
+# VidyaSetu — Complete Entity-Relationship (ER) Diagram (25 Active Tables)
 
-All **22 tenant-scoped tables** reference `tenants(id) ON DELETE CASCADE` via `tenant_id` and enforce PostgreSQL **Row-Level Security (`FORCE ROW LEVEL SECURITY`)** using `app.current_tenant_id` under runtime role `sms_app` (`NOBYPASSRLS`).
+All **24 tenant-scoped active tables** reference `tenants(id) ON DELETE CASCADE` via `tenant_id` and enforce PostgreSQL **Row-Level Security (`FORCE ROW LEVEL SECURITY`)** using `app.current_tenant_id` under runtime role `sms_app` (`NOBYPASSRLS`).
 
 ---
 
-## 1. Full System ER Diagram (All 23 Tables)
+## 1. Full System ER Diagram
 
 ```mermaid
 erDiagram
@@ -213,17 +213,6 @@ erDiagram
         TIMESTAMPTZ created_at
     }
 
-    ai_knowledge_chunks {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR source_type
-        UUID source_id
-        UUID class_id FK
-        VARCHAR title
-        TEXT content
-        VECTOR embedding
-    }
-
     question_papers {
         UUID id PK
         UUID tenant_id FK
@@ -321,15 +310,12 @@ erDiagram
 
     %% Communications, Tickets & Audit
     users ||--o{ school_notices : "publishes"
-    users |o--o{ school_events : "schedules"
+    users ||--o{ school_events : "schedules"
     users ||--o{ support_tickets : "raises"
     users |o--o{ support_tickets : "resolves"
     tenants ||--o{ audit_logs : "audits"
 
-    %% AI RAG & Question Paper Relationships
-    tenants ||--o{ ai_knowledge_chunks : "indexes"
-    school_classes |o--o{ ai_knowledge_chunks : "scopes"
-
+    %% Question Papers & Quizzes
     school_classes ||--o{ question_papers : "receives"
     users |o--o{ question_papers : "authors"
     question_papers ||--o{ question_paper_items : "contains"
@@ -344,8 +330,7 @@ erDiagram
 
 ## 2. Key Database Integrity Rules
 
-1. **Row-Level Security (`FORCE ROW LEVEL SECURITY`):** Every table except `tenants` enforces `tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid`. The runtime DB user `sms_app` has `NOBYPASSRLS`.
+1. **Row-Level Security (`FORCE ROW LEVEL SECURITY`):** All 24 tenant-scoped tables enforce `tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid` under `sms_app` (`NOBYPASSRLS`).
 2. **Minimum Active Admin Trigger (`enforce_school_has_admin`):** Blocks deleting, suspending, or stripping `SCHOOL_ADMIN` from the last active admin of any school tenant (`tenants.slug <> 'platform'`).
 3. **Timetable Conflict Guard (`uq_timetable_teacher_slot`):** Partial unique index on `(tenant_id, day_of_week, period_no, teacher_user_id) WHERE teacher_user_id IS NOT NULL` prevents double-booking a teacher across classes in the same period.
-4. **Vector HNSW Index (`idx_ai_chunks_embedding`) & Source Dedup (`uq_ai_chunks_source`):** Accelerates cosine vector search over 768-dimensional Gemini embeddings while keeping synced source documents idempotent.
-5. **Single Quiz Submission Guard (`UNIQUE (paper_id, enrollment_id)` & `UNIQUE (submission_id, item_id)`):** Ensures one clean submission per enrolled student per published question paper.
+4. **Single Quiz Submission Guard (`UNIQUE (paper_id, enrollment_id)` & `UNIQUE (submission_id, item_id)`):** Ensures one clean submission per enrolled student per published question paper.
