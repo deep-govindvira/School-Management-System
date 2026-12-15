@@ -1,10 +1,8 @@
 package com.sms.ai;
 
-import com.sms.shared.tenant.TenantContext;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -16,13 +14,15 @@ import java.util.UUID;
 public class AiController {
 
     private final AiAssistantService assistantService;
-    private final KnowledgeChunkService knowledgeChunkService;
 
-    public AiController(
-            AiAssistantService assistantService,
-            KnowledgeChunkService knowledgeChunkService) {
+    public AiController(AiAssistantService assistantService) {
         this.assistantService = assistantService;
-        this.knowledgeChunkService = knowledgeChunkService;
+    }
+
+    @GetMapping("/status")
+    @PreAuthorize("!hasRole('SUPER_ADMIN')")
+    public AiStatusResponse status() {
+        return assistantService.getStatus();
     }
 
     @PostMapping("/ask")
@@ -49,50 +49,7 @@ public class AiController {
         return new DraftTextResponse(assistantService.draftTicketReply(req.ticketId()));
     }
 
-    @GetMapping("/knowledge")
-    @PreAuthorize("!hasRole('SUPER_ADMIN')")
-    public KnowledgeChunkService.KnowledgeOverview listKnowledge() {
-        TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
-        boolean isLeader = actor != null && (actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("PRINCIPAL"));
-        var overview = knowledgeChunkService.listOverview();
-        if (isLeader) {
-            return overview;
-        }
-        return new KnowledgeChunkService.KnowledgeOverview(
-                overview.geminiConfigured(),
-                overview.chatModel(),
-                overview.embedModel(),
-                overview.totalChunks(),
-                overview.embeddedChunks(),
-                List.of()
-        );
-    }
-
-    @PostMapping("/knowledge")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')")
-    public KnowledgeChunkService.ChunkSummary addKnowledge(@Valid @RequestBody AddKnowledgeRequest req) {
-        return knowledgeChunkService.addCustomDocument(req.title(), req.content(), req.classId());
-    }
-
-    @DeleteMapping("/knowledge/{chunkId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')")
-    public void deleteKnowledge(@PathVariable UUID chunkId) {
-        knowledgeChunkService.deleteChunk(chunkId);
-    }
-
-    @PostMapping("/knowledge/reindex")
-    @PreAuthorize("hasAnyRole('SCHOOL_ADMIN', 'PRINCIPAL')")
-    public KnowledgeChunkService.ReindexResult reindex(@RequestBody(required = false) ReindexRequest req) {
-        return knowledgeChunkService.reindex(req != null && req.forceAll());
-    }
-
-    @GetMapping("/library-search")
-    @PreAuthorize("!hasRole('SUPER_ADMIN')")
-    public List<UUID> semanticLibrarySearch(@RequestParam String q) {
-        return knowledgeChunkService.semanticSearchLibraryBookIds(q, 12);
-    }
-
+    public record AiStatusResponse(boolean geminiConfigured, String chatModel) {}
     public record ChatTurn(String role, String text) {}
     public record AskRequest(@NotBlank String question, List<ChatTurn> history) {}
     public record AskResponse(String answer) {}
@@ -102,7 +59,4 @@ public class AiController {
     public record DraftAssignmentResponse(String title, String description) {}
     public record DraftTicketReplyRequest(@NotNull UUID ticketId) {}
     public record DraftTextResponse(String draft) {}
-
-    public record AddKnowledgeRequest(@NotBlank String title, @NotBlank String content, UUID classId) {}
-    public record ReindexRequest(boolean forceAll) {}
 }

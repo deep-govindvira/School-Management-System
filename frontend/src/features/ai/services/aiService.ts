@@ -1,13 +1,9 @@
 import { httpRequest } from '../../../services/api';
-import type {
-  AskAiResponse,
-  ChatTurn,
-  KnowledgeChunkSummary,
-  KnowledgeOverview,
-  ReindexResult,
-} from '../types';
+import type { AiStatusResponse, AskAiResponse, ChatTurn } from '../types';
 
 export const aiService = {
+  getStatus: () => httpRequest<AiStatusResponse>('/api/v1/ai/status'),
+
   ask: (question: string, history: ChatTurn[]) =>
     httpRequest<AskAiResponse>('/api/v1/ai/ask', {
       method: 'POST',
@@ -31,26 +27,4 @@ export const aiService = {
       method: 'POST',
       body: JSON.stringify({ ticketId }),
     }),
-
-  getKnowledgeOverview: () => httpRequest<KnowledgeOverview>('/api/v1/ai/knowledge'),
-
-  addKnowledgeDoc: (title: string, content: string) =>
-    httpRequest<KnowledgeChunkSummary>('/api/v1/ai/knowledge', {
-      method: 'POST',
-      body: JSON.stringify({ title, content, classId: null }),
-    }),
-
-  deleteKnowledgeDoc: (chunkId: string) =>
-    httpRequest<void>(`/api/v1/ai/knowledge/${chunkId}`, {
-      method: 'DELETE',
-    }),
-
-  reindexKnowledge: (forceAll = false) =>
-    httpRequest<ReindexResult>('/api/v1/ai/knowledge/reindex', {
-      method: 'POST',
-      body: JSON.stringify({ forceAll }),
-    }),
-
-  semanticLibrarySearch: (q: string) =>
-    httpRequest<string[]>(`/api/v1/ai/library-search?q=${encodeURIComponent(q)}`),
 };

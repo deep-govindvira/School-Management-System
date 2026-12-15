@@ -1,6 +1,5 @@
 package com.sms.assignments;
 
-import com.sms.ai.KnowledgeChunkService;
 import com.sms.audit.AuditService;
 import com.sms.classes.SchoolClass;
 import com.sms.classes.SchoolClassRepository;
@@ -27,21 +26,18 @@ public class AssignmentService {
     private final StudentEnrollmentRepository enrollmentRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
-    private final KnowledgeChunkService knowledgeChunkService;
 
     public AssignmentService(
             ClassAssignmentRepository assignmentRepository,
             SchoolClassRepository classRepository,
             StudentEnrollmentRepository enrollmentRepository,
             UserRepository userRepository,
-            AuditService auditService,
-            KnowledgeChunkService knowledgeChunkService) {
+            AuditService auditService) {
         this.assignmentRepository = assignmentRepository;
         this.classRepository = classRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
-        this.knowledgeChunkService = knowledgeChunkService;
     }
 
     public AssignmentController.AssignmentsOverview listAssignments(UUID requestedClassId) {
@@ -132,11 +128,6 @@ public class AssignmentService {
         auditService.record("ASSIGNMENT_POSTED", "ASSIGNMENT", saved.getId().toString(),
                 "Posted '" + saved.getTitle() + "' for " + sc.getGradeName() + "-" + sc.getSectionName()
                         + " (" + saved.getSubjectName() + ", due " + saved.getDueDate() + ")");
-        knowledgeChunkService.upsertSourceChunk(
-                tenantId, "ASSIGNMENT", saved.getId(), sc.getId(), saved.getTitle(),
-                "Homework (" + sc.getGradeName() + " - " + sc.getSectionName() + ", " + saved.getSubjectName()
-                        + ", due " + saved.getDueDate() + "): " + saved.getTitle()
-                        + (saved.getDescription() != null ? " - " + saved.getDescription() : ""));
 
         return new AssignmentController.AssignmentSummary(
                 saved.getId(),
@@ -156,7 +147,6 @@ public class AssignmentService {
         ClassAssignment item = assignmentRepository.findById(id)
                 .orElseThrow(() -> new DomainNotFoundException("Assignment not found"));
         assignmentRepository.delete(item);
-        knowledgeChunkService.deleteSourceChunk(item.getTenantId(), "ASSIGNMENT", id);
         auditService.record("ASSIGNMENT_DELETED", "ASSIGNMENT", id.toString(),
                 "Deleted assignment '" + item.getTitle() + "'");
     }

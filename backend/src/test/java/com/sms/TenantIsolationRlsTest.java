@@ -112,7 +112,6 @@ class TenantIsolationRlsTest {
                 "school_subjects",
                 "fee_templates",
                 "support_tickets",
-                "ai_knowledge_chunks",
                 "question_papers",
                 "question_paper_items",
                 "question_paper_submissions",

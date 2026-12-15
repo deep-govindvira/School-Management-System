@@ -2,7 +2,6 @@ package com.sms.papers;
 
 import com.sms.ai.AiRateLimiter;
 import com.sms.ai.GeminiClient;
-import com.sms.ai.KnowledgeChunkService;
 import com.sms.audit.AuditService;
 import com.sms.classes.SchoolClass;
 import com.sms.classes.SchoolClassRepository;
@@ -46,7 +45,6 @@ public class QuestionPaperService {
     private final DocumentTextExtractor documentTextExtractor;
     private final GeminiClient geminiClient;
     private final AiRateLimiter rateLimiter;
-    private final KnowledgeChunkService knowledgeChunkService;
     private final AuditService auditService;
     private final ObjectMapper objectMapper;
 
@@ -61,7 +59,6 @@ public class QuestionPaperService {
             DocumentTextExtractor documentTextExtractor,
             GeminiClient geminiClient,
             AiRateLimiter rateLimiter,
-            KnowledgeChunkService knowledgeChunkService,
             AuditService auditService,
             ObjectMapper objectMapper) {
         this.paperRepository = paperRepository;
@@ -74,7 +71,6 @@ public class QuestionPaperService {
         this.documentTextExtractor = documentTextExtractor;
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
-        this.knowledgeChunkService = knowledgeChunkService;
         this.auditService = auditService;
         this.objectMapper = objectMapper;
     }
@@ -367,7 +363,6 @@ public class QuestionPaperService {
         if (req.quizEnabled() != null) paper.setQuizEnabled(req.quizEnabled());
         if (req.showAnswersToStudents() != null) paper.setShowAnswersToStudents(req.showAnswersToStudents());
         paperRepository.save(paper);
-        syncRagIfPublished(paper);
         return getPaperDetail(paper.getId());
     }
 
@@ -387,14 +382,12 @@ public class QuestionPaperService {
                 paper.setPublishedAt(Instant.now());
             }
             paperRepository.save(paper);
-            syncRagIfPublished(paper);
             auditService.record("QUESTION_PAPER_PUBLISHED", "QUESTION_PAPER", paper.getId().toString(),
                     "Published '" + paper.getTitle() + "' (" + approved.size() + " questions, " + paper.getTotalMarks() + " marks)");
         } else {
             paper.setStatus("DRAFT");
             paper.setTotalMarks(items.stream().mapToInt(QuestionPaperItem::getMarks).sum());
             paperRepository.save(paper);
-            knowledgeChunkService.deleteSourceChunk(paper.getTenantId(), "QUESTION_PAPER", paper.getId());
             auditService.record("QUESTION_PAPER_UNPUBLISHED", "QUESTION_PAPER", paper.getId().toString(),
                     "Moved '" + paper.getTitle() + "' back to Draft");
         }
@@ -405,7 +398,6 @@ public class QuestionPaperService {
     public void deletePaper(UUID paperId) {
         QuestionPaper paper = paperRepository.findById(paperId)
                 .orElseThrow(() -> new DomainNotFoundException("Question paper not found"));
-        knowledgeChunkService.deleteSourceChunk(paper.getTenantId(), "QUESTION_PAPER", paper.getId());
         paperRepository.delete(paper);
         auditService.record("QUESTION_PAPER_DELETED", "QUESTION_PAPER", paperId.toString(),
                 "Deleted question paper '" + paper.getTitle() + "'");
@@ -652,21 +644,6 @@ public class QuestionPaperService {
                 : all.stream().mapToInt(QuestionPaperItem::getMarks).sum();
         paper.setTotalMarks(total);
         paperRepository.save(paper);
-        syncRagIfPublished(paper);
-    }
-
-    private void syncRagIfPublished(QuestionPaper paper) {
-        if ("PUBLISHED".equals(paper.getStatus())) {
-            knowledgeChunkService.upsertSourceChunk(
-                    paper.getTenantId(),
-                    "QUESTION_PAPER",
-                    paper.getId(),
-                    paper.getClassId(),
-                    paper.getTitle(),
-                    "Published Practice Question Paper / Quiz (" + paper.getSubjectName() + "): "
-                            + paper.getTitle() + " (" + paper.getTotalMarks() + " marks, "
-                            + paper.getDurationMinutes() + " mins).");
-        }
     }
 
     private QuestionPaper requireVisiblePaper(UUID paperId, TenantContext.ActorPrincipal actor, boolean isStaff) {

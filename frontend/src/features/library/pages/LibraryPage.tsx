@@ -6,7 +6,6 @@ import { Input } from '../../../components/common/Input';
 import { Loader } from '../../../components/common/Loader';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { downloadCsv } from '../../../utils/exportUtils';
-import { aiService } from '../../ai/services/aiService';
 import { useAuth } from '../../auth';
 import { useLibrary } from '../hooks/useLibrary';
 import type { BookSummary } from '../types';
@@ -32,8 +31,6 @@ export function LibraryPage() {
   const [activeView, setActiveView] = useState<'CATALOG' | 'LOANS'>('CATALOG');
   const [loanFilter, setLoanFilter] = useState<'ALL' | 'ISSUED' | 'OVERDUE' | 'RETURNED'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
-  const [semanticIds, setSemanticIds] = useState<string[] | null>(null);
-  const [searchingAi, setSearchingAi] = useState(false);
   const [showAddBook, setShowAddBook] = useState(false);
   const [showIssueLoan, setShowIssueLoan] = useState(false);
 
@@ -57,22 +54,14 @@ export function LibraryPage() {
   const [deleting, setDeleting] = useState(false);
 
   const query = searchTerm.trim().toLowerCase();
-  const filteredBooks = books
-    .filter((b) => {
-      if (semanticIds !== null && query) {
-        return semanticIds.includes(b.id);
-      }
-      if (!query) return true;
-      return (
-        b.title.toLowerCase().includes(query) ||
-        b.author.toLowerCase().includes(query) ||
-        b.isbn.toLowerCase().includes(query)
-      );
-    })
-    .sort((a, b) => {
-      if (semanticIds === null) return 0;
-      return semanticIds.indexOf(a.id) - semanticIds.indexOf(b.id);
-    });
+  const filteredBooks = books.filter((b) => {
+    if (!query) return true;
+    return (
+      b.title.toLowerCase().includes(query) ||
+      b.author.toLowerCase().includes(query) ||
+      b.isbn.toLowerCase().includes(query)
+    );
+  });
 
   const filteredLoans = loans.filter((l) => {
     if (loanFilter === 'ISSUED' && l.status !== 'ISSUED') return false;
@@ -398,33 +387,8 @@ export function LibraryPage() {
                   className="form-control"
                   placeholder="Search books or borrowers..."
                   value={searchTerm}
-                  onChange={(e) => {
-                    setSearchTerm(e.target.value);
-                    setSemanticIds(null);
-                  }}
+                  onChange={(e) => setSearchTerm(e.target.value)}
                 />
-                {activeView === 'CATALOG' && searchTerm.trim().length > 1 && (
-                  <button
-                    type="button"
-                    className={`btn ${semanticIds !== null ? 'btn-primary' : 'btn-outline-primary'}`}
-                    disabled={searchingAi}
-                    onClick={async () => {
-                      setSearchingAi(true);
-                      try {
-                        const ids = await aiService.semanticLibrarySearch(searchTerm.trim());
-                        setSemanticIds(ids);
-                      } catch (err) {
-                        notifyError(err);
-                      } finally {
-                        setSearchingAi(false);
-                      }
-                    }}
-                    title="Semantic vector search via Gemini + pgvector"
-                  >
-                    <i className="bi bi-stars me-1" />
-                    {searchingAi ? '...' : 'AI Search'}
-                  </button>
-                )}
               </div>
             </div>
           </div>

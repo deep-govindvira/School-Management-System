@@ -10,8 +10,11 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 @Component
 public class GeminiClient {
@@ -22,6 +25,7 @@ public class GeminiClient {
 
     private final GeminiProperties properties;
     private final RestClient restClient;
+    private final Set<String> unavailableModels = ConcurrentHashMap.newKeySet();
 
     public GeminiClient(GeminiProperties properties) {
         this.properties = properties;
@@ -36,32 +40,6 @@ public class GeminiClient {
 
     public String getChatModel() {
         return properties.getChatModel();
-    }
-
-    public String getEmbedModel() {
-        return properties.getEmbedModel();
-    }
-
-    public float[] embedText(String text, String taskType) {
-        requireConfigured();
-        String model = properties.getEmbedModel();
-        Map<String, Object> body = Map.of(
-                "model", "models/" + model,
-                "content", Map.of("parts", List.of(Map.of("text", text))),
-                "taskType", taskType,
-                "outputDimensionality", 768
-        );
-
-        Map<String, Object> response = postJson("/v1beta/models/" + model + ":embedContent", body);
-        Object embObj = response.get("embedding");
-        if (!(embObj instanceof Map<?, ?> embMap) || !(embMap.get("values") instanceof List<?> values)) {
-            throw new AiUnavailableException("Gemini embedding response did not contain vector values");
-        }
-        float[] vec = new float[values.size()];
-        for (int i = 0; i < values.size(); i++) {
-            vec[i] = ((Number) values.get(i)).floatValue();
-        }
-        return vec;
     }
 
     public String generateText(String systemInstruction, String userPrompt) {
@@ -83,7 +61,7 @@ public class GeminiClient {
         if (functionDeclarations != null && !functionDeclarations.isEmpty()) {
             body.put("tools", List.of(Map.of("functionDeclarations", functionDeclarations)));
         }
-        return postJson("/v1beta/models/" + properties.getChatModel() + ":generateContent", body);
+        return generateWithFallback(body);
     }
 
     public String generateJsonWithParts(
@@ -100,7 +78,7 @@ public class GeminiClient {
             genConfig.put("responseSchema", responseSchema);
         }
         body.put("generationConfig", genConfig);
-        Map<String, Object> response = postJson("/v1beta/models/" + properties.getChatModel() + ":generateContent", body);
+        Map<String, Object> response = generateWithFallback(body);
         return extractFirstText(response);
     }
 
@@ -142,22 +120,92 @@ public class GeminiClient {
         return sb.toString().trim();
     }
 
+    private Map<String, Object> generateWithFallback(Map<String, Object> body) {
+        Set<String> candidates = new LinkedHashSet<>();
+        if (properties.getChatModel() != null && !properties.getChatModel().isBlank()) {
+            candidates.add(properties.getChatModel().trim());
+        }
+        candidates.add("gemini-3.5-flash-lite");
+        candidates.add("gemini-flash-lite-latest");
+        candidates.add("gemini-flash-latest");
+        candidates.add("gemini-3.5-flash");
+
+        AiUnavailableException lastError = null;
+        int idx = 0;
+        for (String model : candidates) {
+            if (unavailableModels.contains(model)) {
+                continue;
+            }
+            idx++;
+            int attempts = idx == 1 ? 2 : 1;
+            for (int attempt = 1; attempt <= attempts; attempt++) {
+                try {
+                    return postJson("/v1beta/models/" + model + ":generateContent", body);
+                } catch (RestClientResponseException ex) {
+                    int status = ex.getStatusCode().value();
+                    String respBody = ex.getResponseBodyAsString();
+                    log.warn("Gemini API error model={} status={} body={}", model, ex.getStatusCode(), respBody);
+                    if (status == 404) {
+                        unavailableModels.add(model);
+                        lastError = buildStatusException(status, respBody);
+                        break;
+                    }
+                    if ((status == 503 || status == 429) && attempt < attempts) {
+                        sleepBriefly(350);
+                        continue;
+                    }
+                    lastError = buildStatusException(status, respBody);
+                    if (status == 503 || status == 429) {
+                        break; // Try next fallback model
+                    }
+                    throw lastError;
+                } catch (Exception ex) {
+                    log.warn("Gemini API network error model={}: {}", model, ex.getMessage());
+                    throw new AiUnavailableException("Could not reach Gemini API: " + ex.getMessage());
+                }
+            }
+        }
+        throw lastError != null ? lastError : new AiUnavailableException("Gemini service is temporarily unavailable.");
+    }
+
     private Map<String, Object> postJson(String uri, Map<String, Object> body) {
+        Map<String, Object> res = restClient.post()
+                .uri(uri)
+                .contentType(MediaType.APPLICATION_JSON)
+                .header("x-goog-api-key", properties.getApiKey())
+                .body(body)
+                .retrieve()
+                .body(MAP_TYPE);
+        return res != null ? res : Map.of();
+    }
+
+    private static AiUnavailableException buildStatusException(int status, String respBody) {
+        if (status == 503) {
+            return new AiUnavailableException("Gemini model is temporarily experiencing high demand (503). Please try again shortly.");
+        }
+        if (status == 429) {
+            return new AiUnavailableException("Gemini API rate/quota limit reached (429). Please retry in a moment.");
+        }
+        if (status == 401 || status == 403) {
+            return new AiUnavailableException("Gemini API key was rejected (" + status + "). Verify GEMINI_API_KEY in .env.");
+        }
+        if (status == 404) {
+            return new AiUnavailableException("Configured Gemini model is unavailable (404). Update GEMINI_CHAT_MODEL in .env (e.g. gemini-3.5-flash-lite).");
+        }
+        String preview = respBody != null && !respBody.isBlank()
+                ? respBody.replaceAll("\\s+", " ").trim()
+                : ("HTTP " + status);
+        if (preview.length() > 180) {
+            preview = preview.substring(0, 180) + "...";
+        }
+        return new AiUnavailableException("Gemini API request failed (" + status + "): " + preview);
+    }
+
+    private static void sleepBriefly(long millis) {
         try {
-            Map<String, Object> res = restClient.post()
-                    .uri(uri)
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .header("x-goog-api-key", properties.getApiKey())
-                    .body(body)
-                    .retrieve()
-                    .body(MAP_TYPE);
-            return res != null ? res : Map.of();
-        } catch (RestClientResponseException ex) {
-            log.warn("Gemini API error status={} body={}", ex.getStatusCode(), ex.getResponseBodyAsString());
-            throw new AiUnavailableException("Gemini API request failed (" + ex.getStatusCode().value() + "). Check your GEMINI_API_KEY and model quota.");
-        } catch (Exception ex) {
-            log.warn("Gemini API network error: {}", ex.getMessage());
-            throw new AiUnavailableException("Could not reach Gemini API: " + ex.getMessage());
+            Thread.sleep(millis);
+        } catch (InterruptedException ie) {
+            Thread.currentThread().interrupt();
         }
     }
 

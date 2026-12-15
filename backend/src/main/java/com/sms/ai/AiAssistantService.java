@@ -1,18 +1,24 @@
 package com.sms.ai;
 
+import com.sms.assignments.AssignmentService;
 import com.sms.attendance.AttendanceRecord;
 import com.sms.attendance.AttendanceRecordRepository;
 import com.sms.attendance.AttendanceService;
 import com.sms.audit.AuditService;
+import com.sms.catalog.CatalogService;
 import com.sms.dashboard.SchoolDashboardService;
 import com.sms.enrollments.StudentEnrollment;
 import com.sms.enrollments.StudentEnrollmentRepository;
+import com.sms.events.EventService;
 import com.sms.exams.ExamMark;
 import com.sms.exams.ExamMarkRepository;
 import com.sms.exams.ExamService;
 import com.sms.fees.FeeService;
 import com.sms.identity.User;
 import com.sms.identity.UserRepository;
+import com.sms.library.LibraryService;
+import com.sms.notices.NoticeService;
+import com.sms.papers.QuestionPaperService;
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
 import com.sms.tickets.SupportTicket;
@@ -26,7 +32,6 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -35,13 +40,18 @@ public class AiAssistantService {
 
     private final GeminiClient geminiClient;
     private final AiRateLimiter rateLimiter;
-    private final KnowledgeChunkService knowledgeChunkService;
     private final SchoolDashboardService dashboardService;
     private final FeeService feeService;
     private final AttendanceService attendanceService;
     private final ExamService examService;
     private final TimetableService timetableService;
     private final SupportTicketService ticketService;
+    private final NoticeService noticeService;
+    private final EventService eventService;
+    private final AssignmentService assignmentService;
+    private final LibraryService libraryService;
+    private final CatalogService catalogService;
+    private final QuestionPaperService questionPaperService;
     private final SupportTicketRepository ticketRepository;
     private final StudentEnrollmentRepository enrollmentRepository;
     private final AttendanceRecordRepository attendanceRepository;
@@ -52,13 +62,18 @@ public class AiAssistantService {
     public AiAssistantService(
             GeminiClient geminiClient,
             AiRateLimiter rateLimiter,
-            KnowledgeChunkService knowledgeChunkService,
             SchoolDashboardService dashboardService,
             FeeService feeService,
             AttendanceService attendanceService,
             ExamService examService,
             TimetableService timetableService,
             SupportTicketService ticketService,
+            NoticeService noticeService,
+            EventService eventService,
+            AssignmentService assignmentService,
+            LibraryService libraryService,
+            CatalogService catalogService,
+            QuestionPaperService questionPaperService,
             SupportTicketRepository ticketRepository,
             StudentEnrollmentRepository enrollmentRepository,
             AttendanceRecordRepository attendanceRepository,
@@ -67,19 +82,28 @@ public class AiAssistantService {
             AuditService auditService) {
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
-        this.knowledgeChunkService = knowledgeChunkService;
         this.dashboardService = dashboardService;
         this.feeService = feeService;
         this.attendanceService = attendanceService;
         this.examService = examService;
         this.timetableService = timetableService;
         this.ticketService = ticketService;
+        this.noticeService = noticeService;
+        this.eventService = eventService;
+        this.assignmentService = assignmentService;
+        this.libraryService = libraryService;
+        this.catalogService = catalogService;
+        this.questionPaperService = questionPaperService;
         this.ticketRepository = ticketRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.attendanceRepository = attendanceRepository;
         this.examMarkRepository = examMarkRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
+    }
+
+    public AiController.AiStatusResponse getStatus() {
+        return new AiController.AiStatusResponse(geminiClient.isConfigured(), geminiClient.getChatModel());
     }
 
     @Transactional(readOnly = true)
@@ -90,34 +114,19 @@ public class AiAssistantService {
             rateLimiter.checkAndIncrement(tenantId, actor.userId());
         }
 
-        Set<UUID> visibleClassIds = resolveVisibleClassIds(actor);
-        List<KnowledgeChunkService.ChunkHit> ragHits =
-                knowledgeChunkService.searchRelevantChunks(req.question(), visibleClassIds, actor, 6);
-
-        StringBuilder ragBlock = new StringBuilder();
-        for (int i = 0; i < ragHits.size(); i++) {
-            var h = ragHits.get(i);
-            ragBlock.append("[").append(i + 1).append("] (").append(h.sourceType()).append(") ")
-                    .append(h.title()).append(": ").append(h.content()).append("\n");
-        }
-
         String systemPrompt = """
                 You are VidyaSetu AI, a helpful assistant for an Indian school management portal.
                 Current user: %s (%s), Roles: %s.
                 Rules:
                 - Answer concisely, politely, and accurately in INR (₹) for fees when applicable.
-                - Only state facts returned in the School Knowledge Base context below or via live tool calls.
-                - Never fabricate student marks, attendance numbers, fee dues, or school policies.
+                - Use your live tools to look up real-time school data (notices, events, fees, marks, attendance, timetable, homework, library books, subjects/fee heads, question papers, tickets, KPIs) before answering factual questions.
+                - Only state facts returned via live tool calls. Never fabricate student marks, attendance numbers, fee dues, events, or school policies.
                 - Never mention internal tool names, database function names, or bracketed source tags in your response.
-                - If data is missing from context/tools, say so clearly.
-
-                School Knowledge Base Excerpts:
-                %s
+                - If requested data is empty or unavailable from tools, say so clearly.
                 """.formatted(
                 actor != null ? actor.fullName() : "School User",
                 actor != null ? actor.email() : "",
-                actor != null ? String.join(", ", actor.roles()) : "",
-                ragBlock.isEmpty() ? "(No matching knowledge documents found)" : ragBlock.toString()
+                actor != null ? String.join(", ", actor.roles()) : ""
         );
 
         List<Map<String, Object>> contents = new ArrayList<>();
@@ -133,7 +142,7 @@ public class AiAssistantService {
         int toolCallCount = 0;
         Map<String, Object> response = null;
 
-        for (int step = 0; step < 4; step++) {
+        for (int step = 0; step < 5; step++) {
             response = geminiClient.generateContent(systemPrompt, contents, declarations);
             Map<String, Object> modelContent = GeminiClient.extractCandidateContent(response);
             List<Map<String, Object>> parts = GeminiClient.extractParts(modelContent);
@@ -162,7 +171,7 @@ public class AiAssistantService {
 
         String answer = GeminiClient.extractFirstText(response != null ? response : Map.of());
         auditService.record("AI_ASSISTANT_QUERY", "AI", "ASK",
-                "Asked AI assistant (" + toolCallCount + " live tools, " + ragHits.size() + " RAG hits)");
+                "Asked AI assistant (" + toolCallCount + " live tools)");
 
         return new AiController.AskResponse(answer);
     }
@@ -246,9 +255,18 @@ public class AiAssistantService {
 
         SupportTicket ticket = ticketRepository.findById(ticketId)
                 .orElseThrow(() -> new DomainNotFoundException("Support ticket not found"));
-        List<KnowledgeChunkService.ChunkHit> hints = knowledgeChunkService.searchRelevantChunks(
-                ticket.getSubject() + " " + ticket.getDescription(), null, actor, 3);
-        String context = hints.stream().map(h -> "- " + h.title() + ": " + h.content()).collect(Collectors.joining("\n"));
+
+        String noticesCtx = noticeService.listNotices().stream()
+                .limit(4)
+                .map(n -> "- Notice: " + n.title() + " (" + n.body() + ")")
+                .collect(Collectors.joining("\n"));
+        String feeCtx = catalogService.getOverview().feeTemplates().stream()
+                .limit(5)
+                .map(f -> "- Fee Head: " + f.title() + " (INR " + (f.amountMinor() / 100.0) + ")")
+                .collect(Collectors.joining("\n"));
+        String context = List.of(noticesCtx, feeCtx).stream()
+                .filter(s -> !s.isBlank())
+                .collect(Collectors.joining("\n"));
 
         String sys = "You draft polite, concise school office responses to parent/student helpdesk tickets (2 to 3 sentences, plain text).";
         String prompt = "Category: %s\nTicket Subject: %s\nTicket Details: %s\nRelevant School Info:\n%s"
@@ -259,26 +277,18 @@ public class AiAssistantService {
         return draft;
     }
 
-    private Set<UUID> resolveVisibleClassIds(TenantContext.ActorPrincipal actor) {
-        if (actor == null || actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("PRINCIPAL")
-                || actor.hasRole("TEACHER") || actor.hasRole("ACCOUNTANT") || actor.hasRole("LIBRARIAN")) {
-            return null;
-        }
-        if (actor.hasRole("PARENT")) {
-            return enrollmentRepository.findByParentUserId(actor.userId()).stream()
-                    .map(StudentEnrollment::getClassId)
-                    .collect(Collectors.toSet());
-        }
-        return enrollmentRepository.findByStudentUserId(actor.userId())
-                .map(StudentEnrollment::getClassId)
-                .map(Set::of)
-                .orElse(Set.of());
-    }
-
     private List<Map<String, Object>> buildToolDeclarations(TenantContext.ActorPrincipal actor) {
         List<Map<String, Object>> tools = new ArrayList<>();
         tools.add(fnDecl("get_school_overview_kpis",
                 "Gets live summary KPIs for the current user including pending/overdue fee count, active/overdue library loans, pending leave count, upcoming calendar events count, and attendance percentage."));
+        tools.add(fnDecl("get_notices",
+                "Gets school notice board announcements visible to the current user."));
+        tools.add(fnDecl("get_calendar_events",
+                "Gets upcoming and past school academic calendar holidays, exams, PTMs, and events."));
+        tools.add(fnDecl("get_library_catalog",
+                "Gets all books in the school library catalog including title, author, ISBN, and available copies."));
+        tools.add(fnDecl("get_subjects_and_fee_heads",
+                "Gets the school catalog of academic subjects and standard INR fee templates."));
         tools.add(fnDecl("get_open_tickets",
                 "Gets the support/helpdesk tickets visible to the current user."));
 
@@ -297,6 +307,10 @@ public class AiAssistantService {
                         "Gets examination marks, percentages, and CBSE grades (A1-E) visible to the user."));
                 tools.add(fnDecl("get_timetable",
                         "Gets weekly class timetable periods visible to the user."));
+                tools.add(fnDecl("get_homework_assignments",
+                        "Gets class homework and assignments visible to the user."));
+                tools.add(fnDecl("get_question_papers",
+                        "Gets question papers and interactive practice quizzes visible to the user."));
             }
             if (actor.hasRole("PARENT") || actor.hasRole("STUDENT")) {
                 tools.add(fnDecl("get_attendance_summary",
@@ -317,6 +331,20 @@ public class AiAssistantService {
     private Object executeTool(String fnName, TenantContext.ActorPrincipal actor) {
         return switch (fnName) {
             case "get_school_overview_kpis" -> dashboardService.summarize();
+            case "get_notices" -> noticeService.listNotices().stream().limit(20).toList();
+            case "get_calendar_events" -> eventService.listEvents().stream().limit(25).toList();
+            case "get_library_catalog" -> libraryService.listOverview().books().stream().limit(40).toList();
+            case "get_subjects_and_fee_heads" -> {
+                var cat = catalogService.getOverview();
+                yield Map.of(
+                        "subjects", cat.subjects(),
+                        "feeTemplates", cat.feeTemplates().stream()
+                                .map(f -> Map.of("title", f.title(), "amountInr", f.amountMinor() / 100.0))
+                                .toList()
+                );
+            }
+            case "get_homework_assignments" -> assignmentService.listAssignments(null).assignments().stream().limit(25).toList();
+            case "get_question_papers" -> questionPaperService.listOverview(null).papers().stream().limit(20).toList();
             case "get_fee_ledger" -> {
                 var ov = feeService.listOverview();
                 yield Map.of(

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useWorkspace } from '../../../store/workspaceStore';
 import { aiService } from '../services/aiService';
-import type { ChatTurn, KnowledgeOverview } from '../types';
+import type { AiStatusResponse, ChatTurn } from '../types';
 
 export interface AiChatMessage {
   id: string;
@@ -10,25 +10,25 @@ export interface AiChatMessage {
 }
 
 export function useAiAssistant() {
-  const { notify, notifyError } = useWorkspace();
-  const [knowledge, setKnowledge] = useState<KnowledgeOverview | null>(null);
+  const { notifyError } = useWorkspace();
+  const [status, setStatus] = useState<AiStatusResponse | null>(null);
   const [messages, setMessages] = useState<AiChatMessage[]>([]);
-  const [loadingKnowledge, setLoadingKnowledge] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [asking, setAsking] = useState(false);
 
-  const loadKnowledge = useCallback(async () => {
-    setLoadingKnowledge(true);
+  const loadStatus = useCallback(async () => {
+    setLoading(true);
     try {
-      const data = await aiService.getKnowledgeOverview();
-      setKnowledge(data);
+      const data = await aiService.getStatus();
+      setStatus(data);
     } finally {
-      setLoadingKnowledge(false);
+      setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadKnowledge().catch(notifyError);
-  }, [loadKnowledge, notifyError]);
+    void loadStatus().catch(notifyError);
+  }, [loadStatus, notifyError]);
 
   const ask = async (question: string) => {
     const trimmed = question.trim();
@@ -52,33 +52,12 @@ export function useAiAssistant() {
     }
   };
 
-  const addKnowledgeDoc = async (title: string, content: string) => {
-    await aiService.addKnowledgeDoc(title, content);
-    notify('success', `Indexed document '${title}' into school knowledge base`);
-    await loadKnowledge();
-  };
-
-  const deleteKnowledgeDoc = async (id: string, title: string) => {
-    await aiService.deleteKnowledgeDoc(id);
-    notify('success', `Removed '${title}' from knowledge base`);
-    await loadKnowledge();
-  };
-
-  const reindex = async (forceAll = false) => {
-    const res = await aiService.reindexKnowledge(forceAll);
-    notify('success', `Synced ${res.newlyEmbedded} vector embedding(s) (${res.embeddedChunks}/${res.totalChunks} ready)`);
-    await loadKnowledge();
-  };
-
   return {
-    knowledge,
+    status,
     messages,
-    loadingKnowledge,
+    loading,
     asking,
     ask,
     clearChat: () => setMessages([]),
-    addKnowledgeDoc,
-    deleteKnowledgeDoc,
-    reindex,
   };
 }

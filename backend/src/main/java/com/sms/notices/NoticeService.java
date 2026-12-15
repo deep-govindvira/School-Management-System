@@ -1,6 +1,5 @@
 package com.sms.notices;
 
-import com.sms.ai.KnowledgeChunkService;
 import com.sms.audit.AuditService;
 import com.sms.identity.User;
 import com.sms.identity.UserRepository;
@@ -28,17 +27,14 @@ public class NoticeService {
     private final SchoolNoticeRepository noticeRepository;
     private final UserRepository userRepository;
     private final AuditService auditService;
-    private final KnowledgeChunkService knowledgeChunkService;
 
     public NoticeService(
             SchoolNoticeRepository noticeRepository,
             UserRepository userRepository,
-            AuditService auditService,
-            KnowledgeChunkService knowledgeChunkService) {
+            AuditService auditService) {
         this.noticeRepository = noticeRepository;
         this.userRepository = userRepository;
         this.auditService = auditService;
-        this.knowledgeChunkService = knowledgeChunkService;
     }
 
     public List<NoticeController.NoticeSummary> listNotices() {
@@ -73,9 +69,6 @@ public class NoticeService {
 
         auditService.record("NOTICE_PUBLISHED", "NOTICE", saved.getId().toString(),
                 saved.getTitle() + " (" + audience + ")");
-        knowledgeChunkService.upsertSourceChunk(
-                tenantId, "NOTICE", saved.getId(), null, saved.getTitle(),
-                "School Notice (" + audience + "): " + saved.getTitle() + " - " + saved.getBody());
         log.info("Posted school notice title='{}' audience={} tenant={}", saved.getTitle(), audience, tenantId);
         return toSummary(saved, actor.fullName());
     }
@@ -97,9 +90,6 @@ public class NoticeService {
                 .orElse("School Administration");
         auditService.record("NOTICE_UPDATED", "NOTICE", saved.getId().toString(),
                 saved.getTitle() + " (" + audience + ")");
-        knowledgeChunkService.upsertSourceChunk(
-                TenantContext.requireTenantId(), "NOTICE", saved.getId(), null, saved.getTitle(),
-                "School Notice (" + audience + "): " + saved.getTitle() + " - " + saved.getBody());
         log.info("Updated school notice id={} tenant={}", noticeId, TenantContext.requireTenantId());
         return toSummary(saved, authorName);
     }
@@ -109,7 +99,6 @@ public class NoticeService {
         SchoolNotice notice = noticeRepository.findById(noticeId)
                 .orElseThrow(() -> new DomainNotFoundException("Notice not found: " + noticeId));
         noticeRepository.delete(notice);
-        knowledgeChunkService.deleteSourceChunk(notice.getTenantId(), "NOTICE", noticeId);
         auditService.record("NOTICE_DELETED", "NOTICE", noticeId.toString(), notice.getTitle());
         log.info("Deleted school notice id={} tenant={}", noticeId, TenantContext.requireTenantId());
     }
