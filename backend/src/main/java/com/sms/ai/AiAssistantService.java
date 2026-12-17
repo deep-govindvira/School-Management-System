@@ -1,36 +1,28 @@
 package com.sms.ai;
 
-import com.sms.assignments.AssignmentService;
+import com.sms.ai.mcp.SchoolMcpClientService;
 import com.sms.attendance.AttendanceRecord;
 import com.sms.attendance.AttendanceRecordRepository;
-import com.sms.attendance.AttendanceService;
 import com.sms.audit.AuditService;
 import com.sms.catalog.CatalogService;
-import com.sms.dashboard.SchoolDashboardService;
 import com.sms.enrollments.StudentEnrollment;
 import com.sms.enrollments.StudentEnrollmentRepository;
-import com.sms.events.EventService;
 import com.sms.exams.ExamMark;
 import com.sms.exams.ExamMarkRepository;
-import com.sms.exams.ExamService;
-import com.sms.fees.FeeService;
 import com.sms.identity.User;
 import com.sms.identity.UserRepository;
-import com.sms.library.LibraryService;
 import com.sms.notices.NoticeService;
-import com.sms.papers.QuestionPaperService;
 import com.sms.shared.error.GlobalExceptionHandler.DomainNotFoundException;
 import com.sms.shared.tenant.TenantContext;
 import com.sms.tickets.SupportTicket;
 import com.sms.tickets.SupportTicketRepository;
-import com.sms.tickets.SupportTicketService;
-import com.sms.timetable.TimetableService;
+import io.modelcontextprotocol.spec.McpSchema;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -40,18 +32,9 @@ public class AiAssistantService {
 
     private final GeminiClient geminiClient;
     private final AiRateLimiter rateLimiter;
-    private final SchoolDashboardService dashboardService;
-    private final FeeService feeService;
-    private final AttendanceService attendanceService;
-    private final ExamService examService;
-    private final TimetableService timetableService;
-    private final SupportTicketService ticketService;
+    private final SchoolMcpClientService mcpClientService;
     private final NoticeService noticeService;
-    private final EventService eventService;
-    private final AssignmentService assignmentService;
-    private final LibraryService libraryService;
     private final CatalogService catalogService;
-    private final QuestionPaperService questionPaperService;
     private final SupportTicketRepository ticketRepository;
     private final StudentEnrollmentRepository enrollmentRepository;
     private final AttendanceRecordRepository attendanceRepository;
@@ -62,18 +45,9 @@ public class AiAssistantService {
     public AiAssistantService(
             GeminiClient geminiClient,
             AiRateLimiter rateLimiter,
-            SchoolDashboardService dashboardService,
-            FeeService feeService,
-            AttendanceService attendanceService,
-            ExamService examService,
-            TimetableService timetableService,
-            SupportTicketService ticketService,
+            SchoolMcpClientService mcpClientService,
             NoticeService noticeService,
-            EventService eventService,
-            AssignmentService assignmentService,
-            LibraryService libraryService,
             CatalogService catalogService,
-            QuestionPaperService questionPaperService,
             SupportTicketRepository ticketRepository,
             StudentEnrollmentRepository enrollmentRepository,
             AttendanceRecordRepository attendanceRepository,
@@ -82,18 +56,9 @@ public class AiAssistantService {
             AuditService auditService) {
         this.geminiClient = geminiClient;
         this.rateLimiter = rateLimiter;
-        this.dashboardService = dashboardService;
-        this.feeService = feeService;
-        this.attendanceService = attendanceService;
-        this.examService = examService;
-        this.timetableService = timetableService;
-        this.ticketService = ticketService;
+        this.mcpClientService = mcpClientService;
         this.noticeService = noticeService;
-        this.eventService = eventService;
-        this.assignmentService = assignmentService;
-        this.libraryService = libraryService;
         this.catalogService = catalogService;
-        this.questionPaperService = questionPaperService;
         this.ticketRepository = ticketRepository;
         this.enrollmentRepository = enrollmentRepository;
         this.attendanceRepository = attendanceRepository;
@@ -106,7 +71,6 @@ public class AiAssistantService {
         return new AiController.AiStatusResponse(geminiClient.isConfigured(), geminiClient.getChatModel());
     }
 
-    @Transactional(readOnly = true)
     public AiController.AskResponse ask(AiController.AskRequest req) {
         UUID tenantId = TenantContext.requireTenantId();
         TenantContext.ActorPrincipal actor = TenantContext.currentActorOrNull();
@@ -138,7 +102,8 @@ public class AiAssistantService {
         }
         contents.add(Map.of("role", "user", "parts", List.of(Map.of("text", req.question().trim()))));
 
-        List<Map<String, Object>> declarations = buildToolDeclarations(actor);
+        List<McpSchema.Tool> mcpTools = mcpClientService.listAuthorizedTools();
+        List<Map<String, Object>> declarations = toGeminiDeclarations(mcpTools);
         int toolCallCount = 0;
         Map<String, Object> response = null;
 
@@ -157,8 +122,11 @@ public class AiAssistantService {
             for (Map<String, Object> part : calls) {
                 Map<?, ?> fnCall = (Map<?, ?>) part.get("functionCall");
                 String fnName = String.valueOf(fnCall.get("name"));
+                Map<String, Object> fnArgs = fnCall.get("args") instanceof Map<?, ?> rawArgs
+                        ? toStringKeyMap(rawArgs)
+                        : Map.of();
                 toolCallCount++;
-                Object result = executeTool(fnName, actor);
+                Object result = mcpClientService.callTool(fnName, fnArgs);
                 toolResponses.add(Map.of(
                         "functionResponse", Map.of(
                                 "name", fnName,
@@ -171,7 +139,7 @@ public class AiAssistantService {
 
         String answer = GeminiClient.extractFirstText(response != null ? response : Map.of());
         auditService.record("AI_ASSISTANT_QUERY", "AI", "ASK",
-                "Asked AI assistant (" + toolCallCount + " live tools)");
+                "Asked AI assistant (" + toolCallCount + " MCP tool calls)");
 
         return new AiController.AskResponse(answer);
     }
@@ -277,93 +245,37 @@ public class AiAssistantService {
         return draft;
     }
 
-    private List<Map<String, Object>> buildToolDeclarations(TenantContext.ActorPrincipal actor) {
-        List<Map<String, Object>> tools = new ArrayList<>();
-        tools.add(fnDecl("get_school_overview_kpis",
-                "Gets live summary KPIs for the current user including pending/overdue fee count, active/overdue library loans, pending leave count, upcoming calendar events count, and attendance percentage."));
-        tools.add(fnDecl("get_notices",
-                "Gets school notice board announcements visible to the current user."));
-        tools.add(fnDecl("get_calendar_events",
-                "Gets upcoming and past school academic calendar holidays, exams, PTMs, and events."));
-        tools.add(fnDecl("get_library_catalog",
-                "Gets all books in the school library catalog including title, author, ISBN, and available copies."));
-        tools.add(fnDecl("get_subjects_and_fee_heads",
-                "Gets the school catalog of academic subjects and standard INR fee templates."));
-        tools.add(fnDecl("get_open_tickets",
-                "Gets the support/helpdesk tickets visible to the current user."));
-
-        if (actor != null) {
-            boolean isAcademic = actor.hasRole("SCHOOL_ADMIN") || actor.hasRole("PRINCIPAL")
-                    || actor.hasRole("TEACHER") || actor.hasRole("PARENT") || actor.hasRole("STUDENT");
-            boolean isFinance = actor.hasRole("ACCOUNTANT") || actor.hasRole("SCHOOL_ADMIN")
-                    || actor.hasRole("PRINCIPAL") || actor.hasRole("PARENT") || actor.hasRole("STUDENT");
-
-            if (isFinance) {
-                tools.add(fnDecl("get_fee_ledger",
-                        "Gets fee bills (amountMinor in paise, divide by 100 for INR rupees, due dates, PAID/PENDING status) visible to the user."));
+    private static List<Map<String, Object>> toGeminiDeclarations(List<McpSchema.Tool> mcpTools) {
+        List<Map<String, Object>> declarations = new ArrayList<>();
+        for (McpSchema.Tool tool : mcpTools) {
+            Map<String, Object> decl = new LinkedHashMap<>();
+            decl.put("name", tool.name());
+            if (tool.description() != null && !tool.description().isBlank()) {
+                decl.put("description", tool.description());
             }
-            if (isAcademic) {
-                tools.add(fnDecl("get_report_cards",
-                        "Gets examination marks, percentages, and CBSE grades (A1-E) visible to the user."));
-                tools.add(fnDecl("get_timetable",
-                        "Gets weekly class timetable periods visible to the user."));
-                tools.add(fnDecl("get_homework_assignments",
-                        "Gets class homework and assignments visible to the user."));
-                tools.add(fnDecl("get_question_papers",
-                        "Gets question papers and interactive practice quizzes visible to the user."));
-            }
-            if (actor.hasRole("PARENT") || actor.hasRole("STUDENT")) {
-                tools.add(fnDecl("get_attendance_summary",
-                        "Gets the student's or child's attendance rate percentage and recent daily attendance records."));
-            }
+            decl.put("parameters", toGeminiParameters(tool.inputSchema()));
+            declarations.add(decl);
         }
-        return tools;
+        return declarations;
     }
 
-    private static Map<String, Object> fnDecl(String name, String description) {
-        Map<String, Object> decl = new LinkedHashMap<>();
-        decl.put("name", name);
-        decl.put("description", description);
-        decl.put("parameters", Map.of("type", "OBJECT", "properties", Map.of()));
-        return decl;
+    private static Map<String, Object> toGeminiParameters(Map<String, Object> inputSchema) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        String rawType = inputSchema != null && inputSchema.get("type") != null
+                ? String.valueOf(inputSchema.get("type")).toUpperCase(Locale.ROOT)
+                : "OBJECT";
+        params.put("type", rawType);
+        Object rawProps = inputSchema != null ? inputSchema.get("properties") : null;
+        params.put("properties", rawProps instanceof Map<?, ?> propsMap ? toStringKeyMap(propsMap) : Map.of());
+        if (inputSchema != null && inputSchema.get("required") instanceof List<?> reqList && !reqList.isEmpty()) {
+            params.put("required", reqList.stream().map(String::valueOf).toList());
+        }
+        return params;
     }
 
-    private Object executeTool(String fnName, TenantContext.ActorPrincipal actor) {
-        return switch (fnName) {
-            case "get_school_overview_kpis" -> dashboardService.summarize();
-            case "get_notices" -> noticeService.listNotices().stream().limit(20).toList();
-            case "get_calendar_events" -> eventService.listEvents().stream().limit(25).toList();
-            case "get_library_catalog" -> libraryService.listOverview().books().stream().limit(40).toList();
-            case "get_subjects_and_fee_heads" -> {
-                var cat = catalogService.getOverview();
-                yield Map.of(
-                        "subjects", cat.subjects(),
-                        "feeTemplates", cat.feeTemplates().stream()
-                                .map(f -> Map.of("title", f.title(), "amountInr", f.amountMinor() / 100.0))
-                                .toList()
-                );
-            }
-            case "get_homework_assignments" -> assignmentService.listAssignments(null).assignments().stream().limit(25).toList();
-            case "get_question_papers" -> questionPaperService.listOverview(null).papers().stream().limit(20).toList();
-            case "get_fee_ledger" -> {
-                var ov = feeService.listOverview();
-                yield Map.of(
-                        "totalBilledInr", ov.totalBilledMinor() / 100.0,
-                        "collectedInr", ov.collectedMinor() / 100.0,
-                        "pendingInr", ov.pendingMinor() / 100.0,
-                        "bills", ov.bills().stream().limit(15).toList()
-                );
-            }
-            case "get_attendance_summary" -> (actor != null && (actor.hasRole("PARENT") || actor.hasRole("STUDENT")))
-                    ? attendanceService.getMyAttendance()
-                    : Map.of("note", "Attendance summary tool applies to parent/student views.");
-            case "get_report_cards" -> {
-                var rc = examService.getReportCards(null, null);
-                yield Map.of("summaries", rc.studentSummaries(), "items", rc.items().stream().limit(25).toList());
-            }
-            case "get_timetable" -> timetableService.getTimetable(null);
-            case "get_open_tickets" -> ticketService.listTickets().stream().limit(10).toList();
-            default -> Map.of("error", "Unknown tool: " + fnName);
-        };
+    private static Map<String, Object> toStringKeyMap(Map<?, ?> source) {
+        Map<String, Object> copy = new LinkedHashMap<>();
+        source.forEach((k, v) -> copy.put(String.valueOf(k), v));
+        return copy;
     }
 }

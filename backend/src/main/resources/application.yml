@@ -70,5 +70,8 @@ sms:
       base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com}
       chat-model: ${GEMINI_CHAT_MODEL:gemini-flash-latest}
       rate-limit-per-hour: ${AI_RATE_LIMIT_PER_HOUR:30}
+    mcp:
+      endpoint: ${MCP_ENDPOINT:/mcp}
+      server-url: ${MCP_SERVER_URL:}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173}
