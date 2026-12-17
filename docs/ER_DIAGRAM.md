@@ -1,336 +1,259 @@
-# VidyaSetu — Complete Entity-Relationship (ER) Diagram (25 Active Tables)
+# Entity-Relationship Diagram
 
-All **24 tenant-scoped active tables** reference `tenants(id) ON DELETE CASCADE` via `tenant_id` and enforce PostgreSQL **Row-Level Security (`FORCE ROW LEVEL SECURITY`)** using `app.current_tenant_id` under runtime role `sms_app` (`NOBYPASSRLS`).
-
----
-
-## 1. Full System ER Diagram
+Full schema relationships across all **25 active PostgreSQL tables** (`tenants` + 24 RLS-isolated tenant tables after Flyway `V1`–`V11`).
 
 ```mermaid
 erDiagram
-    tenants {
-        UUID id PK
-        VARCHAR slug UK
-        VARCHAR name
-        VARCHAR status
-        BIGINT version
-    }
+    tenants ||--o{ roles : "defines"
+    tenants ||--o{ users : "contains"
+    tenants ||--o{ school_classes : "organizes"
+    tenants ||--o{ school_subjects : "catalogs"
+    tenants ||--o{ fee_templates : "defines"
+    tenants ||--o{ library_books : "owns"
+    tenants ||--o{ school_notices : "publishes"
+    tenants ||--o{ school_events : "schedules"
+    tenants ||--o{ support_tickets : "tracks"
+    tenants ||--o{ audit_logs : "records"
 
-    roles {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR code UK
-        VARCHAR name
-        BOOLEAN is_system
-    }
+    users ||--o{ user_role_assignments : "holds"
+    roles ||--o{ user_role_assignments : "assigned_via"
 
-    users {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR cognito_sub UK
-        VARCHAR email UK
-        VARCHAR full_name
-        VARCHAR phone
-        VARCHAR status
-    }
-
-    user_role_assignments {
-        UUID id PK
-        UUID tenant_id FK
-        UUID user_id FK
-        UUID role_id FK
-    }
-
-    school_classes {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR academic_year
-        VARCHAR grade_name
-        VARCHAR section_name
-        UUID class_teacher_id FK
-        INTEGER capacity
-    }
-
-    student_enrollments {
-        UUID id PK
-        UUID tenant_id FK
-        UUID class_id FK
-        UUID student_user_id FK
-        UUID parent_user_id FK
-        VARCHAR roll_number
-    }
-
-    class_timetable_slots {
-        UUID id PK
-        UUID tenant_id FK
-        UUID class_id FK
-        VARCHAR day_of_week
-        INTEGER period_no
-        VARCHAR start_time
-        VARCHAR end_time
-        VARCHAR subject_name
-        UUID teacher_user_id FK
-        VARCHAR room
-    }
-
-    attendance_records {
-        UUID id PK
-        UUID tenant_id FK
-        UUID class_id FK
-        UUID enrollment_id FK
-        DATE attendance_date
-        VARCHAR status
-        UUID marked_by_user_id FK
-    }
-
-    exam_marks {
-        UUID id PK
-        UUID tenant_id FK
-        UUID class_id FK
-        UUID enrollment_id FK
-        VARCHAR exam_name
-        VARCHAR subject_name
-        NUMERIC marks_obtained
-        NUMERIC max_marks
-        UUID entered_by_user_id FK
-    }
-
-    class_assignments {
-        UUID id PK
-        UUID tenant_id FK
-        UUID class_id FK
-        VARCHAR subject_name
-        VARCHAR title
-        TEXT description
-        DATE due_date
-        UUID assigned_by_user_id FK
-    }
-
-    leave_requests {
-        UUID id PK
-        UUID tenant_id FK
-        UUID enrollment_id FK
-        UUID submitted_by_user_id FK
-        DATE from_date
-        DATE to_date
-        VARCHAR status
-        UUID reviewed_by_user_id FK
-    }
-
-    student_remarks {
-        UUID id PK
-        UUID tenant_id FK
-        UUID enrollment_id FK
-        UUID author_user_id FK
-        VARCHAR category
-        TEXT note
-        UUID acknowledged_by_user_id FK
-    }
-
-    fee_bills {
-        UUID id PK
-        UUID tenant_id FK
-        UUID enrollment_id FK
-        VARCHAR bill_no UK
-        VARCHAR title
-        BIGINT amount_minor
-        DATE due_date
-        VARCHAR status
-        UUID created_by_user_id FK
-    }
-
-    fee_templates {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR title UK
-        BIGINT amount_minor
-    }
-
-    school_subjects {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR code
-        VARCHAR name UK
-    }
-
-    library_books {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR isbn UK
-        VARCHAR title
-        VARCHAR author
-        INTEGER total_copies
-        INTEGER available_copies
-    }
-
-    library_loans {
-        UUID id PK
-        UUID tenant_id FK
-        UUID book_id FK
-        UUID borrower_user_id FK
-        DATE issued_at
-        DATE due_date
-        DATE returned_at
-        VARCHAR status
-        UUID issued_by_user_id FK
-    }
-
-    school_notices {
-        UUID id PK
-        UUID tenant_id FK
-        UUID author_user_id FK
-        VARCHAR title
-        TEXT body
-        VARCHAR audience
-    }
-
-    school_events {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR title
-        DATE event_date
-        VARCHAR category
-        UUID created_by_user_id FK
-    }
-
-    support_tickets {
-        UUID id PK
-        UUID tenant_id FK
-        UUID created_by_user_id FK
-        VARCHAR category
-        VARCHAR subject
-        VARCHAR status
-        UUID resolved_by_user_id FK
-    }
-
-    audit_logs {
-        UUID id PK
-        UUID tenant_id FK
-        VARCHAR actor_email
-        VARCHAR action
-        VARCHAR entity_type
-        VARCHAR entity_id
-        TIMESTAMPTZ created_at
-    }
-
-    question_papers {
-        UUID id PK
-        UUID tenant_id FK
-        UUID class_id FK
-        UUID created_by_user_id FK
-        VARCHAR subject_name
-        VARCHAR title
-        INTEGER duration_minutes
-        INTEGER total_marks
-        VARCHAR status
-        BOOLEAN quiz_enabled
-        BOOLEAN show_answers_to_students
-    }
-
-    question_paper_items {
-        UUID id PK
-        UUID tenant_id FK
-        UUID paper_id FK
-        INTEGER sort_order
-        VARCHAR question_type
-        VARCHAR difficulty
-        INTEGER marks
-        TEXT question_text
-        TEXT options_json
-        TEXT answer_key
-        BOOLEAN approved
-    }
-
-    question_paper_submissions {
-        UUID id PK
-        UUID tenant_id FK
-        UUID paper_id FK
-        UUID enrollment_id FK
-        UUID student_user_id FK
-        NUMERIC total_score
-        INTEGER max_score
-        VARCHAR status
-    }
-
-    question_paper_submission_answers {
-        UUID id PK
-        UUID tenant_id FK
-        UUID submission_id FK
-        UUID item_id FK
-        TEXT student_answer
-        NUMERIC marks_awarded
-        BOOLEAN is_correct
-    }
-
-    %% Core Tenant & Identity Relationships
-    tenants ||--o{ roles : "owns"
-    tenants ||--o{ users : "owns"
-    tenants ||--o{ user_role_assignments : "isolates"
-    users ||--o{ user_role_assignments : "assigned"
-    roles ||--o{ user_role_assignments : "granted_via"
-
-    %% Classes, Enrollments & Academic Relationships
-    tenants ||--o{ school_classes : "owns"
-    users |o--o{ school_classes : "class_teacher_of"
+    users ||--o{ school_classes : "class_teacher"
     school_classes ||--o{ student_enrollments : "enrolls"
-    users ||--o| student_enrollments : "enrolled_as_student"
-    users |o--o{ student_enrollments : "parent_of"
+    users ||--o{ student_enrollments : "student"
+    users ||--o{ student_enrollments : "parent"
 
-    school_classes ||--o{ class_timetable_slots : "schedules"
-    users |o--o{ class_timetable_slots : "teaches"
+    school_classes ||--o{ class_timetable_slots : "has_slots"
+    users ||--o{ class_timetable_slots : "teaches"
 
     school_classes ||--o{ attendance_records : "tracks"
-    student_enrollments ||--o{ attendance_records : "records"
-    users |o--o{ attendance_records : "marked_by"
+    student_enrollments ||--o{ attendance_records : "logs"
+    users ||--o{ attendance_records : "marked_by"
 
     school_classes ||--o{ exam_marks : "evaluates"
     student_enrollments ||--o{ exam_marks : "scores"
-    users |o--o{ exam_marks : "entered_by"
+    users ||--o{ exam_marks : "entered_by"
 
     school_classes ||--o{ class_assignments : "assigns"
-    users |o--o{ class_assignments : "assigned_by"
+    users ||--o{ class_assignments : "assigned_by"
 
-    student_enrollments ||--o{ leave_requests : "requests_leave"
+    student_enrollments ||--o{ fee_bills : "billed"
+    users ||--o{ fee_bills : "created_by"
+
+    student_enrollments ||--o{ leave_requests : "requests"
     users ||--o{ leave_requests : "submitted_by"
-    users |o--o{ leave_requests : "reviewed_by"
+    users ||--o{ leave_requests : "reviewed_by"
 
     student_enrollments ||--o{ student_remarks : "receives"
-    users |o--o{ student_remarks : "authored_by"
-    users |o--o{ student_remarks : "acknowledged_by"
-
-    %% Fees, Catalog & Library Relationships
-    student_enrollments ||--o{ fee_bills : "billed_to"
-    users |o--o{ fee_bills : "created_by"
-    tenants ||--o{ fee_templates : "defines"
-    tenants ||--o{ school_subjects : "defines"
+    users ||--o{ student_remarks : "authored_by"
+    users ||--o{ student_remarks : "acknowledged_by"
 
     library_books ||--o{ library_loans : "loaned_via"
     users ||--o{ library_loans : "borrowed_by"
-    users |o--o{ library_loans : "issued_by"
+    users ||--o{ library_loans : "issued_by"
 
-    %% Communications, Tickets & Audit
-    users ||--o{ school_notices : "publishes"
-    users ||--o{ school_events : "schedules"
-    users ||--o{ support_tickets : "raises"
-    users |o--o{ support_tickets : "resolves"
-    tenants ||--o{ audit_logs : "audits"
+    users ||--o{ school_notices : "authored_by"
+    users ||--o{ school_events : "created_by"
+    users ||--o{ support_tickets : "created_by"
+    users ||--o{ support_tickets : "resolved_by"
 
-    %% Question Papers & Quizzes
-    school_classes ||--o{ question_papers : "receives"
-    users |o--o{ question_papers : "authors"
+    school_classes ||--o{ question_papers : "has_papers"
+    users ||--o{ question_papers : "created_by"
     question_papers ||--o{ question_paper_items : "contains"
-    question_papers ||--o{ question_paper_submissions : "attempted_in"
-    student_enrollments ||--o{ question_paper_submissions : "attempts"
-    users ||--o{ question_paper_submissions : "submitted_by"
-    question_paper_submissions ||--o{ question_paper_submission_answers : "stores"
+    question_papers ||--o{ question_paper_submissions : "receives"
+    student_enrollments ||--o{ question_paper_submissions : "submits"
+    users ||--o{ question_paper_submissions : "student_user"
+    question_paper_submissions ||--o{ question_paper_submission_answers : "has_answers"
     question_paper_items ||--o{ question_paper_submission_answers : "answered_for"
+
+    tenants {
+        uuid id PK
+        varchar slug UK
+        varchar name
+        varchar status
+    }
+    roles {
+        uuid id PK
+        uuid tenant_id FK
+        varchar code
+        varchar name
+    }
+    users {
+        uuid id PK
+        uuid tenant_id FK
+        varchar cognito_sub
+        varchar email
+        varchar full_name
+        varchar status
+    }
+    user_role_assignments {
+        uuid id PK
+        uuid tenant_id FK
+        uuid user_id FK
+        uuid role_id FK
+    }
+    school_classes {
+        uuid id PK
+        uuid tenant_id FK
+        varchar grade_name
+        varchar section_name
+        varchar academic_year
+        uuid class_teacher_id FK
+    }
+    student_enrollments {
+        uuid id PK
+        uuid tenant_id FK
+        uuid class_id FK
+        uuid student_user_id FK
+        uuid parent_user_id FK
+        varchar roll_number
+    }
+    class_timetable_slots {
+        uuid id PK
+        uuid tenant_id FK
+        uuid class_id FK
+        varchar day_of_week
+        int period_no
+        varchar subject_name
+        uuid teacher_user_id FK
+    }
+    attendance_records {
+        uuid id PK
+        uuid tenant_id FK
+        uuid class_id FK
+        uuid enrollment_id FK
+        date attendance_date
+        varchar status
+    }
+    exam_marks {
+        uuid id PK
+        uuid tenant_id FK
+        uuid class_id FK
+        uuid enrollment_id FK
+        varchar exam_name
+        varchar subject_name
+        numeric marks_obtained
+        numeric max_marks
+    }
+    class_assignments {
+        uuid id PK
+        uuid tenant_id FK
+        uuid class_id FK
+        varchar subject_name
+        varchar title
+        date due_date
+    }
+    leave_requests {
+        uuid id PK
+        uuid tenant_id FK
+        uuid enrollment_id FK
+        uuid submitted_by_user_id FK
+        date from_date
+        date to_date
+        varchar status
+    }
+    student_remarks {
+        uuid id PK
+        uuid tenant_id FK
+        uuid enrollment_id FK
+        uuid author_user_id FK
+        varchar category
+        timestamptz acknowledged_at
+    }
+    fee_templates {
+        uuid id PK
+        uuid tenant_id FK
+        varchar title
+        bigint amount_minor
+    }
+    fee_bills {
+        uuid id PK
+        uuid tenant_id FK
+        uuid enrollment_id FK
+        varchar bill_no
+        bigint amount_minor
+        varchar status
+    }
+    library_books {
+        uuid id PK
+        uuid tenant_id FK
+        varchar isbn
+        varchar title
+        int total_copies
+        int available_copies
+    }
+    library_loans {
+        uuid id PK
+        uuid tenant_id FK
+        uuid book_id FK
+        uuid borrower_user_id FK
+        varchar status
+    }
+    school_notices {
+        uuid id PK
+        uuid tenant_id FK
+        uuid author_user_id FK
+        varchar title
+        varchar audience
+    }
+    school_events {
+        uuid id PK
+        uuid tenant_id FK
+        varchar title
+        date event_date
+        varchar category
+    }
+    school_subjects {
+        uuid id PK
+        uuid tenant_id FK
+        varchar code
+        varchar name
+    }
+    support_tickets {
+        uuid id PK
+        uuid tenant_id FK
+        uuid created_by_user_id FK
+        varchar category
+        varchar status
+    }
+    audit_logs {
+        uuid id PK
+        uuid tenant_id FK
+        varchar actor_email
+        varchar action
+        varchar entity_type
+    }
+    question_papers {
+        uuid id PK
+        uuid tenant_id FK
+        uuid class_id FK
+        varchar subject_name
+        varchar title
+        varchar status
+        boolean quiz_enabled
+    }
+    question_paper_items {
+        uuid id PK
+        uuid tenant_id FK
+        uuid paper_id FK
+        varchar question_type
+        int marks
+        boolean approved
+    }
+    question_paper_submissions {
+        uuid id PK
+        uuid tenant_id FK
+        uuid paper_id FK
+        uuid enrollment_id FK
+        numeric total_score
+        varchar status
+    }
+    question_paper_submission_answers {
+        uuid id PK
+        uuid tenant_id FK
+        uuid submission_id FK
+        uuid item_id FK
+        numeric marks_awarded
+        boolean is_correct
+    }
 ```
-
----
-
-## 2. Key Database Integrity Rules
-
-1. **Row-Level Security (`FORCE ROW LEVEL SECURITY`):** All 24 tenant-scoped tables enforce `tenant_id = NULLIF(current_setting('app.current_tenant_id', true), '')::uuid` under `sms_app` (`NOBYPASSRLS`).
-2. **Minimum Active Admin Trigger (`enforce_school_has_admin`):** Blocks deleting, suspending, or stripping `SCHOOL_ADMIN` from the last active admin of any school tenant (`tenants.slug <> 'platform'`).
-3. **Timetable Conflict Guard (`uq_timetable_teacher_slot`):** Partial unique index on `(tenant_id, day_of_week, period_no, teacher_user_id) WHERE teacher_user_id IS NOT NULL` prevents double-booking a teacher across classes in the same period.
-4. **Single Quiz Submission Guard (`UNIQUE (paper_id, enrollment_id)` & `UNIQUE (submission_id, item_id)`):** Ensures one clean submission per enrolled student per published question paper.

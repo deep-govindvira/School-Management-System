@@ -1,106 +1,78 @@
-# VidyaSetu Local Setup, Demo Accounts & Testing Guide
+# Setup & Testing Guide
 
----
+## Prerequisites
 
-## 1. Prerequisites
+- **Docker & Docker Compose** (runs PostgreSQL 17, Valkey 8, Floci local Cognito mock, Adminer, Backend container, and Maven test runner)
+- **Node.js & npm** (for running the Vite frontend locally)
 
-- Docker & Docker Compose
-- Node.js 20+ & npm (for running the Vite frontend locally)
-- AWS CLI v2 (used by `scripts/bootstrap-floci.sh` to seed Floci Cognito)
-- Optional: a **Google Gemini API key** for the AI Assistant (`POST /api/v1/ai/ask`), inline drafting copilots, and AI Question Paper generation
+## 1. Environment Configuration (`.env`)
 
----
+Spring Boot automatically imports `.env` / `../.env` (`spring.config.import: optional:file:.env[.properties],optional:file:../.env[.properties]` in [application.yml](file:///Users/dhiraj/Desktop/deep/github/school-management-system/backend/src/main/resources/application.yml)). Set your values in the root `.env`:
 
-## 2. Environment Variables (`.env`)
-
-`.env` is gitignored via `.gitignore` and automatically imported by [application.yml](file:///Users/dhiraj/Desktop/deep/github/school-management-system/backend/src/main/resources/application.yml) (`spring.config.import: optional:file:.env[.properties],optional:file:../.env[.properties]`) even when running the backend locally outside Docker:
-
-```env
-COGNITO_USER_POOL_ID=us-east-1_xxxxxxxx
-COGNITO_CLIENT_ID=xxxxxxxxxxxxxxxxxxxxxxxxxx
-AWS_ENDPOINT_URL=http://localhost:4566
-GEMINI_API_KEY=your_gemini_api_key_here
-GEMINI_CHAT_MODEL=gemini-3.5-flash-lite
+```dotenv
+COGNITO_USER_POOL_ID=<pool-id-from-bootstrap-floci>
+COGNITO_CLIENT_ID=<client-id-from-bootstrap-floci>
+GEMINI_API_KEY=<your-google-gemini-api-key>
+GEMINI_CHAT_MODEL=gemini-flash-latest
 ```
 
-Optional overrides in `docker-compose.yml` / `application.yml`:
-- `GEMINI_CHAT_MODEL` (default `gemini-flash-latest`; automatically falls back across `gemini-3.5-flash-lite`, `gemini-flash-lite-latest`, `gemini-flash-latest`, and `gemini-3.5-flash` on `404`/`503`/`429`)
-- `AI_RATE_LIMIT_PER_HOUR` (default `30` requests/hour per user)
+## 2. Start Infrastructure & Bootstrap Cognito
 
----
+1. Start local AWS Cognito emulator (Floci on `:4566`):
+   ```bash
+   docker compose -f docker-compose.floci.yml up -d
+   ```
+2. Start PostgreSQL 17 (`:5432`), Valkey 8 (`:6379`), and Adminer (`:8082`):
+   ```bash
+   docker compose up -d postgres valkey adminer
+   ```
+3. Provision the local Cognito user pool, app client, and seeded users (`Password123!` for all demo accounts):
+   ```bash
+   ./scripts/bootstrap-floci.sh
+   ```
+   Copy the output `COGNITO_USER_POOL_ID` and `COGNITO_CLIENT_ID` into `.env`, then start the backend container:
+   ```bash
+   docker compose up -d --build backend
+   ```
 
-## 3. Running Locally Step by Step
+## 3. Start the Frontend
 
-### Step 1 — Start Floci (Local AWS Cognito Emulator)
-```bash
-docker compose -f docker-compose.floci.yml up -d
-```
-
-### Step 2 — Provision Cognito Pool & Seeded Users in Floci
-```bash
-./scripts/bootstrap-floci.sh
-```
-This creates `sms-local-pool`, `sms-web-client`, seeds all 10 initial login users (with `custom:tenant_id` claims), and writes `COGNITO_USER_POOL_ID`, `COGNITO_CLIENT_ID`, and `AWS_ENDPOINT_URL` into `.env`.
-
-### Step 3 — Start PostgreSQL, Valkey 8, Spring Boot Backend & Adminer
-```bash
-docker compose up -d --build
-```
-Services exposed:
-- **Backend API:** `http://localhost:8080`
-- **PostgreSQL 17:** `localhost:5432` (`sms_db`)
-- **Valkey 8:** `localhost:6379`
-- **Adminer DB UI:** `http://localhost:8082`
-
-*(If you add or edit `GEMINI_API_KEY` / `GEMINI_CHAT_MODEL` in `.env` after starting, run `docker compose up -d backend`.)*
-
-### Step 4 — Start Frontend Dev Server
 ```bash
 cd frontend
 npm install
 npm run dev
 ```
-Open **http://localhost:5173**.
 
----
+Open `http://localhost:5173`.
 
-## 4. Seeded Demo Accounts (`Password123!` for all login accounts)
+## 4. Seeded Demo Accounts (Password: `Password123!`)
 
-| Workspace Slug | Role | Email | Notes |
-| :--- | :--- | :--- | :--- |
-| `platform` | `SUPER_ADMIN` | `superadmin@vidyasetu.in` | Platform control plane |
-| `nalanda` | `SCHOOL_ADMIN` | `admin@nalanda.edu.in` | Full school admin (`Nalanda Vidya Mandir`) |
-| `nalanda` | `PRINCIPAL` | `principal@nalanda.edu.in` | Principal & academic leader |
-| `nalanda` | `TEACHER` | `teacher@nalanda.edu.in` | Teacher (`Class X - A`, attendance, marks, question papers) |
-| `nalanda` | `ACCOUNTANT` | `accountant@nalanda.edu.in` | Fee ledger & templates |
-| `nalanda` | `LIBRARIAN` | `librarian@nalanda.edu.in` | Library catalog & loans |
-| `nalanda` | `PARENT` | `parent@nalanda.edu.in` | Parent linked to `10A-01` (Aarav Verma) |
-| `nalanda` | `STUDENT` | `student@nalanda.edu.in` | Student `10A-01` (Aarav Verma) |
-| `takshashila` | `SCHOOL_ADMIN` | `admin@takshashila.edu.in` | Second tenant (`Takshashila Public School`) |
-| `takshashila` | `PRINCIPAL` | `principal@takshashila.edu.in` | Principal for second tenant |
+- **Platform Super Admin:** `superadmin@vidyasetu.in`
+- **Nalanda Public School (`nalanda`):** `admin@nalanda.edu.in`, `principal@nalanda.edu.in`, `teacher@nalanda.edu.in`, `accountant@nalanda.edu.in`, `librarian@nalanda.edu.in`, `parent@nalanda.edu.in`, `student@nalanda.edu.in`
+- **Takshashila Academy (`takshashila`):** `admin@takshashila.edu.in`, `principal@takshashila.edu.in`
 
-*(Migration `V10` also seeds roster students `9A-01`..`9A-04` and `10A-02`..`10A-04` in `nalanda`, plus `9A-01`..`9A-02` in `takshashila`, for populated class attendance and rosters.)*
+## 5. Running Automated Tests
 
----
+All backend integration tests use **Testcontainers (`pgvector/pgvector:pg17`)**:
 
-## 5. Verification & Integration Tests
+- **`TenantIsolationRlsTest`** (`3` tests): Verifies PostgreSQL `FORCE ROW LEVEL SECURITY` across all 24 tenant tables, empty reads when unbound, and the school-admin presence trigger.
+- **`McpIntegrationTest`** (`5` tests): Verifies unauthenticated `401` rejection on `/mcp`, end-to-end `/api/v1/ai/ask` execution over MCP HTTP, per-role tool filtering & cross-tenant isolation via external `McpSyncClient`, pre-LLM cross-school query blocking, and client/server enforcement preventing disallowed tool calls.
 
-### Backend RLS Integration Suite (`Testcontainers`)
-Tests strict PostgreSQL RLS isolation across all tenant-scoped tables, orphan-school trigger rejection, and real Flyway migrations `V1`–`V11`:
+Run the test suite with Java 25 inside Docker:
 
 ```bash
 docker run --rm \
-  -e TESTCONTAINERS_RYUK_DISABLED=true \
-  -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
-  -v "$(pwd)/backend:/app" \
   -v /var/run/docker.sock:/var/run/docker.sock \
+  -v ~/.m2:/root/.m2 \
+  -v "$(pwd)/backend:/app" \
   -w /app \
-  maven:3-eclipse-temurin-25 mvn -B test
+  -e TESTCONTAINERS_HOST_OVERRIDE=host.docker.internal \
+  maven:3-eclipse-temurin-25 \
+  mvn -B test
 ```
 
-### Frontend TypeScript & Production Build + Style Checks
+Verify the frontend TypeScript & Vite production build:
+
 ```bash
-find frontend/src -name "*.css"
-grep -rn "style=" frontend/src/ || true
-npm --prefix frontend run build
+cd frontend && npm run build
 ```
