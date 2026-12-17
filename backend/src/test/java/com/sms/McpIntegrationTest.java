@@ -1,6 +1,7 @@
 package com.sms;
 
 import com.sms.ai.GeminiClient;
+import com.sms.ai.mcp.SchoolMcpClientService;
 import io.modelcontextprotocol.client.McpClient;
 import io.modelcontextprotocol.client.McpSyncClient;
 import io.modelcontextprotocol.client.transport.HttpClientStreamableHttpTransport;
@@ -16,6 +17,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -36,6 +38,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @SpringBootTest(
@@ -83,6 +88,9 @@ class McpIntegrationTest {
     @MockitoBean
     private GeminiClient geminiClient;
 
+    @MockitoSpyBean
+    private SchoolMcpClientService mcpClientService;
+
     private void stubJwtTokens() {
         when(jwtDecoder.decode(TOKEN_NALANDA_PARENT)).thenReturn(
                 buildJwt(TOKEN_NALANDA_PARENT, "parent@nalanda.edu.in", NALANDA_ID));
@@ -122,16 +130,19 @@ class McpIntegrationTest {
         when(geminiClient.getChatModel()).thenReturn("gemini-flash-latest");
 
         AtomicInteger step = new AtomicInteger(0);
+        AtomicReference<String> capturedSystemPrompt = new AtomicReference<>();
         AtomicReference<List<Map<String, Object>>> discoveredDeclarations = new AtomicReference<>();
         AtomicReference<List<Map<String, Object>>> toolResponseContents = new AtomicReference<>();
 
         when(geminiClient.generateContent(anyString(), any(), any())).thenAnswer(inv -> {
+            String systemPrompt = inv.getArgument(0);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> contents = inv.getArgument(1);
             @SuppressWarnings("unchecked")
             List<Map<String, Object>> declarations = inv.getArgument(2);
 
             if (step.getAndIncrement() == 0) {
+                capturedSystemPrompt.set(systemPrompt);
                 discoveredDeclarations.set(declarations);
                 return Map.of("candidates", List.of(Map.of(
                         "content", Map.of(
@@ -184,6 +195,106 @@ class McpIntegrationTest {
         @SuppressWarnings("unchecked")
         Map<String, Object> resultWrapper = (Map<String, Object>) fnResponse.get("response");
         assertThat(resultWrapper.get("result").toString()).contains("Parent-Teacher Meeting");
+        assertThat(capturedSystemPrompt.get())
+                .contains("Nalanda")
+                .contains("Same-School Only")
+                .contains("Out-of-Scope Refusal");
+    }
+
+    @Test
+    void crossSchoolAiQueryIsBlockedWithoutCallingGemini() throws Exception {
+        stubJwtTokens();
+
+        HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/ai/ask"))
+                .header("Authorization", "Bearer " + TOKEN_NALANDA_PARENT)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(
+                        "{\"question\":\"What are the notices in Takshashila School?\",\"history\":[]}"))
+                .build();
+
+        HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(resp.statusCode()).isEqualTo(200);
+        assertThat(resp.body())
+                .contains("Nalanda")
+                .contains("other schools is restricted");
+        verify(geminiClient, never()).generateContent(anyString(), any(), any());
+    }
+
+    @Test
+    void aiCannotCallToolsNotAllowedForQueryingUser() throws Exception {
+        stubJwtTokens();
+        when(geminiClient.isConfigured()).thenReturn(true);
+        when(geminiClient.getChatModel()).thenReturn("gemini-flash-latest");
+
+        AtomicInteger step = new AtomicInteger(0);
+        AtomicReference<List<Map<String, Object>>> discoveredDeclarations = new AtomicReference<>();
+        AtomicReference<List<Map<String, Object>>> toolResponseContents = new AtomicReference<>();
+
+        when(geminiClient.generateContent(anyString(), any(), any())).thenAnswer(inv -> {
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> contents = inv.getArgument(1);
+            @SuppressWarnings("unchecked")
+            List<Map<String, Object>> declarations = inv.getArgument(2);
+
+            if (step.getAndIncrement() == 0) {
+                discoveredDeclarations.set(declarations);
+                // Simulate Gemini attempting a disallowed tool for LIBRARIAN
+                return Map.of("candidates", List.of(Map.of(
+                        "content", Map.of(
+                                "role", "model",
+                                "parts", List.of(Map.of(
+                                        "functionCall", Map.of(
+                                                "name", "get_fee_ledger",
+                                                "args", Map.of()
+                                        )
+                                ))
+                        )
+                )));
+            }
+
+            toolResponseContents.set(List.copyOf(contents));
+            return Map.of("candidates", List.of(Map.of(
+                    "content", Map.of(
+                            "role", "model",
+                            "parts", List.of(Map.of(
+                                    "text", "Sorry, I cannot access fee ledger details for your role."
+                            ))
+                    )
+            )));
+        });
+
+        HttpClient http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build();
+        HttpRequest req = HttpRequest.newBuilder()
+                .uri(URI.create("http://127.0.0.1:" + port + "/api/v1/ai/ask"))
+                .header("Authorization", "Bearer " + TOKEN_NALANDA_LIBRARIAN)
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString("{\"question\":\"Show me pending student fee bills\",\"history\":[]}"))
+                .build();
+
+        HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString());
+        assertThat(resp.statusCode()).isEqualTo(200);
+        assertThat(resp.body()).contains("cannot access fee ledger");
+
+        List<String> declaredToolNames = discoveredDeclarations.get().stream()
+                .map(d -> String.valueOf(d.get("name")))
+                .toList();
+        assertThat(declaredToolNames).contains("get_library_catalog", "get_notices");
+        assertThat(declaredToolNames).doesNotContain("get_fee_ledger", "get_report_cards", "get_attendance_summary");
+
+        // Ensure disallowed tool is blocked BEFORE invoking MCP callTool
+        verify(mcpClientService, never()).callTool(eq("get_fee_ledger"), any());
+
+        Map<String, Object> lastTurn = toolResponseContents.get().getLast();
+        @SuppressWarnings("unchecked")
+        List<Map<String, Object>> parts = (List<Map<String, Object>>) lastTurn.get("parts");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> fnResponse = (Map<String, Object>) parts.getFirst().get("functionResponse");
+        assertThat(fnResponse.get("name")).isEqualTo("get_fee_ledger");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> resultWrapper = (Map<String, Object>) fnResponse.get("response");
+        assertThat(resultWrapper.get("result").toString()).contains("Access denied");
     }
 
     @Test

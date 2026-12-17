@@ -8,6 +8,7 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.UUID;
 
 @Service
@@ -73,6 +74,13 @@ public class TenantLookupService {
         return tenantRepository.findById(tenantId)
                 .map(t -> "ACTIVE".equals(t.getStatus()))
                 .orElse(false);
+    }
+
+    public List<TenantSummary> listOtherActiveTenants(UUID currentTenantId) {
+        return tenantRepository.findByStatusOrderByNameAsc("ACTIVE").stream()
+                .filter(t -> !t.getId().equals(currentTenantId))
+                .map(TenantLookupService::toSummary)
+                .toList();
     }
 
     public static TenantSummary toSummary(Tenant t) {

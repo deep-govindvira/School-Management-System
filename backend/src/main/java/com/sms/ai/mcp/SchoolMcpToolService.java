@@ -51,7 +51,7 @@ public class SchoolMcpToolService {
             Supplier<Object> executor
     ) {
         boolean isAllowedFor(TenantContext.ActorPrincipal actor) {
-            if (actor == null) {
+            if (actor == null || actor.roles() == null || actor.roles().isEmpty() || actor.hasRole("SUPER_ADMIN")) {
                 return false;
             }
             return switch (audience) {
